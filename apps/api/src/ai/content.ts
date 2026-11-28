@@ -268,7 +268,8 @@ export function storyProblems(g: Pick<GameContent, "story">, requireCount = fals
 export function spellWordProblems(g: Pick<GameContent, "spellWords">, requireCount = false): string[] {
   const items = g.spellWords ?? [];
   const out: string[] = [];
-  if (requireCount && !range(items.length, 4, 6)) out.push(`Expected 4 to 6 spelling words, got ${items.length}.`);
+  // 3 is enough once post-processing has dropped an unusable word: the game tops up from the pairs.
+  if (requireCount && !range(items.length, 3, 6)) out.push(`Expected 4 to 6 spelling words, got ${items.length}.`);
   const seen = new Set<string>();
   items.forEach((it, i) => {
     const n = `Spelling word ${i + 1}`;
@@ -421,10 +422,15 @@ export function postProcessGame(input: GameContent, rng: () => number = Math.ran
     const order = shuffle(options.map((_, i) => i), rng);
     return { text, question, options: order.map((i) => options[i]), answerIndex: order.indexOf(p.answerIndex) };
   });
+  // A word Letter bloom cannot use (a space, under 3 or over 12 letters, no hint) is dropped here rather than sent
+  // back for a full repair: one long word ("precipitation") used to cost a second, slower call for the whole game.
+  // The game tops up from the pairs when fewer than 4 remain.
   const spellWords = uniqueBy(
     g.spellWords.map((w) => ({ word: w.word.trim(), hint: w.hint.trim() })),
     (w) => w.word.toLowerCase(),
-  ).slice(0, MAX_GAME_ITEMS.spellWords);
+  )
+    .filter((w) => !/\s/.test(w.word) && [...w.word].length >= 3 && [...w.word].length <= 12 && w.hint.length > 0)
+    .slice(0, MAX_GAME_ITEMS.spellWords);
   return { ...g, oddOneOut: rounds, fillBlanks, sentenceBuilds, story, spellWords };
 }
 

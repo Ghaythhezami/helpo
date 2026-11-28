@@ -25,6 +25,16 @@ export function firstSentences(text: string, n: number): string {
   return parts.slice(0, n).join("").trim();
 }
 
+/** Sentences that talk ABOUT the lesson to the teacher ("This 45-minute lesson introduces...", "Students will..."). */
+const TEACHER_META = /^(?:this|in this|the)\b[^.]{0,40}\blesson\b|^(?:students|learners|pupils)\s+(?:will|learn|explore|discover|should)\b|^هذا الدرس|^في هذا الدرس|^سيتعلم الطلاب/i;
+
+/** The big idea of a summary: up to two sentences that state the content itself, skipping teacher-facing framing. */
+export function bigIdeaOf(summary: string): string {
+  const sentences = summary.trim().match(/[^.!?؟]+[.!?؟]+["'”)]*\s*|[^.!?؟]+$/g) ?? [];
+  const content = sentences.filter((x) => !TEACHER_META.test(x.trim()));
+  return (content.length ? content : sentences).slice(0, 2).join("").trim();
+}
+
 /** Shortens to about `max` characters at a word boundary, with an ellipsis. */
 export function clip(text: string, max: number): string {
   const s = text.trim();
@@ -46,7 +56,7 @@ export function summaryCardOf(input: { title: string; blueprint: Blueprint | nul
     return {
       title,
       meta: [bp.gradeLevel, bp.subject].filter(Boolean).join(" · ") || null,
-      bigIdea: bp.summary ? clip(firstSentences(bp.summary, 2), 260) : null,
+      bigIdea: bp.summary ? clip(bigIdeaOf(bp.summary), 260) : null,
       keyIdeas: bp.keyConcepts.slice(0, MAX_IDEAS).map((c) => ({ name: c.name, text: clip(c.definition, 120) })),
       words: bp.vocabulary.slice(0, MAX_WORDS).map((v) => ({ term: v.term, meaning: clip(v.meaning, 80) })),
       steps: process ? { name: process.name, steps: process.steps.slice(0, MAX_STEPS).map((s) => clip(s, 90)) } : null,
