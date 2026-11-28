@@ -98,6 +98,7 @@ function RoundStage({ sessionId, view, left, introLeft, band }: { sessionId: str
   const intro = introLeft > 0 && !sent;
   const latest = useRef<GameResult | null>(null);
   const flagged = useRef(sent);
+  const quizAnswers = useRef<(() => { questionId: string; optionIndex: number }[]) | undefined>(undefined);
   const sink = useCallback((r: GameResult) => {
     latest.current = r;
   }, []);
@@ -112,7 +113,7 @@ function RoundStage({ sessionId, view, left, introLeft, band }: { sessionId: str
         // private mode: the in-memory flag still guards this page
       }
       setSent(true);
-      submit.mutate({ round, result });
+      submit.mutate({ round, result, answers: quizAnswers.current?.() });
     },
     [sessionId, round, submit],
   );
@@ -128,8 +129,11 @@ function RoundStage({ sessionId, view, left, introLeft, band }: { sessionId: str
   const lessonId = view.lessonId || practice.data?.lessons.find((l) => l.title === view.lessonTitle)?.lessonId || "";
   const game = useStudentGame(lessonId, kind, !sent);
   const bloom = useBloomSource(lessonId, kind === "QUIZ_BLOOM" && !sent, game.data?.content.quiz);
+  useEffect(() => {
+    if (bloom.answers) quizAnswers.current = bloom.answers; // quiz rounds post their answers: the server grades them (kept for a retry)
+  }, [bloom.answers]);
 
-  if (sent || view.status === "BETWEEN") return <StandingsPanel view={view} explorer={explorer} submitting={submit.isPending} failed={submit.isError} onRetry={() => submit.mutate({ round, result: latest.current ?? NO_RESULT })} />;
+  if (sent || view.status === "BETWEEN") return <StandingsPanel view={view} explorer={explorer} submitting={submit.isPending} failed={submit.isError} onRetry={() => submit.mutate({ round, result: latest.current ?? NO_RESULT, answers: quizAnswers.current?.() })} />;
 
   const ready = game.isSuccess && bloom.ready && Boolean(game.data);
   const total = view.roundSeconds;

@@ -1,4 +1,11 @@
 import "@testing-library/jest-dom";
+import en from "./messages/en.json";
+import ar from "./messages/ar.json";
+import { registerMessages } from "./src/lib/messages";
+
+// The app ships one catalog per page; tests render outside the provider, so both are registered up front.
+registerMessages("en", en as Record<string, string>);
+registerMessages("ar", ar as Record<string, string>);
 
 /** jsdom has no fetch Response; api.ts only needs ok, status, statusText and text(). */
 class TestResponse {

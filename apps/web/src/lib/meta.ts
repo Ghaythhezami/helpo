@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale, type Locale } from "@helpo/shared";
 import { translate, type MessageKey } from "./messages";
+import "./messages-server"; // registers the catalogs for server-rendered titles
 
 export async function requestLocale(): Promise<Locale> {
   const stored = (await cookies()).get(LOCALE_COOKIE)?.value;

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { messagesFor } from "@/lib/messages-server";
 import { cookies } from "next/headers";
 import { Baloo_Bhaijaan_2, Fredoka, Nunito, Tajawal } from "next/font/google";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale, isRtl } from "@helpo/shared";
@@ -38,7 +39,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang={locale} dir={isRtl(locale) ? "rtl" : "ltr"} className={`${nunito.variable} ${fredoka.variable} ${tajawal.variable} ${baloo.variable}`}>
       <body>
-        <Providers locale={locale}>{children}</Providers>
+        <Providers locale={locale} messages={messagesFor(locale)}>
+          {children}
+        </Providers>
       </body>
     </html>
   );

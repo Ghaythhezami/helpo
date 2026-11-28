@@ -8,8 +8,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { sessionGames } from "../sessions/sessions.service";
 import { playableFor } from "./game-content";
 import { GamificationService } from "./gamification.service";
-import { gradeAnswer } from "./grading";
-import { DAILY_PRACTICE_XP_CAP_PER_LESSON, PRACTICE_XP_ATTEMPT, PRACTICE_XP_CORRECT, correctAnswerText, optionOrder, practiceReason, toPracticeQuestion } from "./practice";
+import { DAILY_PRACTICE_XP_CAP_PER_LESSON, PRACTICE_XP_ATTEMPT, PRACTICE_XP_CORRECT, correctAnswerText, gradeGiven, practiceReason, toPracticeQuestion } from "./practice";
 
 /** Lessons a student may practise: their own class, finished (READY or PARTIAL) and approved by the teacher. */
 const practisable = (classId: string) => ({ classId, status: { in: ["READY", "PARTIAL"] as ("READY" | "PARTIAL")[] }, approvedAt: { not: null } });
@@ -99,9 +98,7 @@ export class PracticeService {
     let correct = 0;
     const review = quiz.questions.map((q) => {
       const a = given.get(q.id);
-      // Options were shown shuffled: translate the position the student picked back to the stored option.
-      const optionIndex = a?.optionIndex === undefined ? undefined : q.type === "mcq" ? optionOrder(q, seed)[a.optionIndex] : a.optionIndex;
-      const grade = a ? gradeAnswer(q, { optionIndex, text: a.text, pairs: a.pairs }) : null;
+      const grade = gradeGiven(q, a, seed); // options were shown shuffled: mapped back inside
       if (grade) raw += grade.correct ? PRACTICE_XP_CORRECT : PRACTICE_XP_ATTEMPT;
       if (grade?.correct) correct += 1;
       return { questionId: q.id, correct: grade?.correct ?? false, explanation: q.explanation, correctAnswer: correctAnswerText(q) };

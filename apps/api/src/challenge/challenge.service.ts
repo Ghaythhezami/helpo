@@ -23,6 +23,7 @@ import { lessonTitle } from "../common/views";
 export const ROUND_INTRO_MS = 3000;
 import { EventBus, JobQueue } from "../jobs/job-queue";
 import { bundleOf, gameRoundSize, servedGame } from "../play/game-content";
+import { countCorrect, type GivenAnswer } from "../play/practice";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   duelEntries,
@@ -311,6 +312,14 @@ export class ChallengeService implements OnModuleInit {
     return size;
   }
 
+  /** First-try correct answers of a quiz bloom round, graded like practice (same shuffle seed as the served quiz). */
+  private async gradedQuiz(lessonId: string, studentId: string, locale: Locale, answers: GivenAnswer[]): Promise<number> {
+    if (answers.length === 0) return 0;
+    const res = await this.prisma.resource.findFirst({ where: { lessonId, kind: "QUIZ", status: "READY" }, select: { kind: true, contentEn: true, contentAr: true } });
+    const quiz = res ? bundleOf([res], locale).quiz : null;
+    return quiz ? countCorrect(quiz, `${studentId}:${lessonId}`, answers) : 0;
+  }
+
   /**
    * POST /play/challenge/:sessionId/round. The client reports counts; the server decides everything else: the round
    * must be the current one, the deadline (plus 3 s grace) is the server's roundEndsAt, the points are the game's share
@@ -334,8 +343,14 @@ export class ChallengeService implements OnModuleInit {
     const game = rounds[body.round];
     const weight = splitGamePoints(rounds)[body.round]?.points ?? 100;
     const size = await this.roundSize(session, body.round, game, studentId, asLocale(student.locale));
-    const first = Math.min(body.firstTryCorrect, size);
-    const retried = Math.min(body.retriedCorrect, size - first);
+    let first = Math.min(body.firstTryCorrect, size);
+    let retried = Math.min(body.retriedCorrect, size - first);
+    if (game === "QUIZ_BLOOM") {
+      // The quiz answers never reach the student, so the server grades them itself: the reported count is capped by it.
+      const graded = await this.gradedQuiz(session.lessonId, studentId, asLocale(student.locale), body.answers ?? []);
+      first = Math.min(first, graded);
+      retried = 0;
+    }
     const base = gamePoints({ weight, total: size, firstTryCorrect: first, retriedCorrect: retried, wrongTries: body.wrongTries, hintsUsed: body.hintsUsed });
     const secondsLeft = secondsLeftOf(session.roundEndsAt, now, session.roundSeconds);
     const points = challengeRoundPoints({ basePoints: base, weight, secondsLeft, roundSeconds: session.roundSeconds });

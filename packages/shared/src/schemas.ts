@@ -396,6 +396,8 @@ export const ChallengeRoundBody = z.object({
   retriedCorrect: z.number().int().min(0).max(40),
   wrongTries: z.number().int().min(0).max(200).default(0),
   hintsUsed: z.number().int().min(0).max(40).default(0),
+  /** Quiz bloom rounds: the answers themselves (first try per question), graded on the server; counts are capped by it. */
+  answers: z.array(z.object({ questionId: z.string().min(1).max(40), optionIndex: z.number().int().min(0).max(9) })).max(40).optional(),
 });
 
 /** Teacher controls for a running challenge. */

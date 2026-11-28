@@ -50,10 +50,10 @@ export function useChallengeAction(sessionId: string) {
 export function useSubmitRound(sessionId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (v: { round: number; result: GameResult }) =>
+    mutationFn: (v: { round: number; result: GameResult; answers?: { questionId: string; optionIndex: number }[] }) =>
       api<ChallengeViewX | undefined>(`/play/challenge/${sessionId}/round`, {
         method: "POST",
-        body: { round: v.round, total: Math.max(1, v.result.total), firstTryCorrect: v.result.firstTryCorrect, retriedCorrect: v.result.retriedCorrect, wrongTries: v.result.wrongTries, hintsUsed: v.result.hintsUsed },
+        body: { round: v.round, total: Math.max(1, v.result.total), firstTryCorrect: v.result.firstTryCorrect, retriedCorrect: v.result.retriedCorrect, wrongTries: v.result.wrongTries, hintsUsed: v.result.hintsUsed, ...(v.answers?.length ? { answers: v.answers } : {}) },
       }),
     onSuccess: (view) => {
       if (view && typeof view === "object" && "status" in view) client.setQueryData(qk.challenge(sessionId, "student"), view);

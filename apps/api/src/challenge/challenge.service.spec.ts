@@ -1,3 +1,4 @@
+import { optionOrder } from "../play/practice";
 import { Prisma } from "@prisma/client";
 import { challengeRoundPoints, type ChallengeView, type GameContent, type QuizContent } from "@helpo/shared";
 import { DemoAiProvider } from "../ai/demo.provider";
@@ -92,6 +93,7 @@ class FakeDb {
       { kind: "GAME", contentEn: gameContent, contentAr: null },
       { kind: "QUIZ", contentEn: quizContent, contentAr: null },
     ],
+    findFirst: async () => ({ kind: "QUIZ", contentEn: quizContent, contentAr: null }),
   };
 
   $transaction = async (arg: any) => (typeof arg === "function" ? arg(this) : Promise.all(arg));
@@ -355,6 +357,25 @@ describe("scoring a round on the server", () => {
     const half = await service.submitRound("S3", "SE1", { ...correct, total: 1, firstTryCorrect: 0, retriedCorrect: 40 }); // retried answers are worth half
     expect(half.points).toBeGreaterThan(0);
     expect(half.points).toBeLessThan(messy.points);
+  });
+
+  it("a quiz bloom round is graded on the server: a claimed perfect score with wrong answers earns nothing", async () => {
+    const { service } = await running({ rounds: ["QUIZ_BLOOM", "SORT"], games: ["QUIZ_BLOOM", "SORT"], game: "QUIZ_BLOOM" });
+    const mcq = quizContent.questions.filter((q) => q.type === "mcq");
+    const seedOf = (sid: string) => `${sid}:L1`;
+    const pick = (sid: string, right: boolean) =>
+      mcq.map((q) => {
+        const order = optionOrder(q, seedOf(sid)); // what the student saw: shown position -> stored option
+        const shown = order.findIndex((stored) => Boolean(q.options?.[stored]?.correct) === right);
+        return { questionId: q.id, optionIndex: shown };
+      });
+    const all = { round: 0, total: 40, firstTryCorrect: 40, retriedCorrect: 40, wrongTries: 0, hintsUsed: 0 };
+    const cheat = await service.submitRound("S1", "SE1", { ...all, answers: pick("S1", false) });
+    expect(cheat.points).toBe(0);
+    const none = await service.submitRound("S2", "SE1", all); // no answers posted: nothing to grade
+    expect(none.points).toBe(0);
+    const honest = await service.submitRound("S3", "SE1", { ...all, answers: pick("S3", true) });
+    expect(honest.points).toBeGreaterThan(0);
   });
 
   it("is idempotent: the same round twice returns the first score and adds nothing; a concurrent duplicate (P2002) does the same", async () => {

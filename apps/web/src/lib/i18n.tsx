@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_LOCALE, type Locale } from "@helpo/shared";
-import { translate, tn, type MessageKey, type TFunction, type Vars } from "./messages";
+import { loadMessages, registerMessages, translate, tn, type Dictionary, type MessageKey, type TFunction, type Vars } from "./messages";
 import { api, setApiLocale } from "./api";
 import { applyLocale, localeDir } from "./locale";
 
@@ -30,7 +30,9 @@ export function LocaleScopeProvider({ scope, children }: { scope: LocaleScope; c
   return <ScopeContext.Provider value={scope}>{children}</ScopeContext.Provider>;
 }
 
-export function I18nProvider({ locale: initial, children }: { locale: Locale; children: ReactNode }) {
+export function I18nProvider({ locale: initial, messages, children }: { locale: Locale; messages?: Dictionary; children: ReactNode }) {
+  // The server sends the visitor's catalog only; register it before anything below renders (server and client).
+  if (messages) registerMessages(initial, messages);
   const [locale, setLocaleState] = useState<Locale>(initial);
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -39,6 +41,7 @@ export function I18nProvider({ locale: initial, children }: { locale: Locale; ch
   const switchLocale = useCallback(
     async (next: Locale, scope: LocaleScope) => {
       if (next === locale) return;
+      await loadMessages(next); // the other catalog is its own chunk, fetched on the first switch
       applyLocale(next);
       setLocaleState(next);
       if (scope !== "public") {
