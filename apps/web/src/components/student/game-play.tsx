@@ -1,19 +1,17 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { GAME_KINDS, GAME_TEMPLATES, type GameKind, type GameResultView } from "@helpo/shared";
-import { api, errorMessage } from "@/lib/api";
+import { GAME_KINDS, GAME_TEMPLATES, type GameKind } from "@helpo/shared";
+import { errorMessage } from "@/lib/api";
 import { bandUi } from "@/lib/band";
 import { useI18n } from "@/lib/i18n";
-import { qk, useStudentGame, useStudentHome } from "@/lib/queries";
-import { saveLastResult } from "@/lib/student-helpers";
+import { useStudentGame, useStudentHome } from "@/lib/queries";
 import { Async } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { GameBar, PauseDialog, type GameProps } from "./game-bits";
-import type { GameResult } from "@/lib/games/result";
 import { GameStage } from "./game-registry";
 import { useBloomSource } from "./quiz-source";
+import { useGameSubmit } from "./use-game-submit";
 
 export function GamePlay({ lessonId, game }: { lessonId: string; game: string }) {
   const { t } = useI18n();
@@ -32,7 +30,6 @@ function GameScreen({ lessonId, kind, content, title }: { lessonId: string; kind
   const { t, locale } = useI18n();
   const router = useRouter();
   const toast = useToast();
-  const queryClient = useQueryClient();
   const home = useStudentHome();
   const band = home.data?.band ?? "NAVIGATOR";
   const ui = bandUi(band);
@@ -50,17 +47,7 @@ function GameScreen({ lessonId, kind, content, title }: { lessonId: string; kind
     return () => clearInterval(id);
   }, [timer, paused]);
 
-  const submit = useMutation({
-    mutationFn: (r: GameResult) =>
-      api<GameResultView>("/play/games/result", { method: "POST", body: { lessonId, game: kind, ...r } }),
-    onSuccess: async (result) => {
-      saveLastResult({ game: kind, lessonId, result });
-      await queryClient.invalidateQueries({ queryKey: qk.playMe });
-      await queryClient.invalidateQueries({ queryKey: qk.playGames });
-      await queryClient.invalidateQueries({ queryKey: qk.playPractice });
-      router.push("/play/win");
-    },
-  });
+  const submit = useGameSubmit(lessonId, kind, () => router.push("/play/win"));
 
   const tpl = GAME_TEMPLATES[kind];
   const name = locale === "ar" ? tpl.nameAr : t(`game.${kind}` as "game.MATCH");

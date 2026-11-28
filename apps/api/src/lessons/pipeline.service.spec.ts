@@ -88,10 +88,25 @@ describe("PipelineService.create", () => {
     db.classRoom.findFirst.mockResolvedValue({ id: "C1" });
     db.lesson.count.mockResolvedValue(100);
     await expect(service.create("T1", body({ prompt: "Teach photosynthesis please." }))).rejects.toMatchObject({ status: 429, extensions: { type: "quota-exceeded", used: 100, limit: 100 } });
-    expect(await service.quota("T1")).toEqual({ used: 100, limit: 100 });
+    expect(await service.quota("T1")).toMatchObject({ used: 100, limit: 100, plan: "FREE" });
     process.env.MONTHLY_LESSON_QUOTA = "5";
     expect((await service.quota("T1")).limit).toBe(5);
     delete process.env.MONTHLY_LESSON_QUOTA;
+  });
+
+  it("FREE plan: the sixth lesson of the day is refused with the daily message; PRO has no daily limit", async () => {
+    const { db, service } = setup();
+    db.classRoom.findFirst.mockResolvedValue({ id: "C1" });
+    db.user.findUnique.mockResolvedValue({ email: "t@school.test", plan: "FREE" });
+    db.lesson.count.mockResolvedValue(5); // under the month limit, at the day limit
+    await expect(service.create("T1", body({ prompt: "Teach photosynthesis please." }))).rejects.toMatchObject({
+      status: 429,
+      detail: "Free plan: 5 lesson kits per day. Try again tomorrow, or ask your admin for Pro.",
+      extensions: { type: "quota-exceeded", scope: "daily", dailyUsed: 5, dailyLimit: 5 },
+    });
+    expect(db.lesson.create).not.toHaveBeenCalled();
+    db.user.findUnique.mockResolvedValue({ email: "t@school.test", plan: "PRO" });
+    await expect(service.create("T1", body({ prompt: "Teach photosynthesis please." }))).resolves.toEqual({ lessonId: "L1" });
   });
 
   it("magic bytes are checked before anything is created", async () => {

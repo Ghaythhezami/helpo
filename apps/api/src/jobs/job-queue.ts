@@ -10,9 +10,18 @@ export const GENERATION_ORDER: readonly ResourceKind[] = ["SLIDES", "WORKSHEET",
 
 export type GenerationMode = "sequential" | "parallel";
 
-/** GENERATION_MODE=sequential|parallel (default sequential), read at call time so it can change without a rebuild. */
+/** GENERATION_MODE=sequential|parallel (default sequential): the mode of the FREE plan, read at call time so it can change without a rebuild. */
 export function generationMode(env: NodeJS.ProcessEnv = process.env): GenerationMode {
   return env.GENERATION_MODE === "parallel" ? "parallel" : "sequential";
+}
+
+/**
+ * The mode a teacher's generation runs in: GENERATION_FORCE (ops kill switch) wins; otherwise FREE follows
+ * GENERATION_MODE (default sequential) and PRO is always parallel.
+ */
+export function resolveGenerationMode(plan: string | null | undefined, env: NodeJS.ProcessEnv = process.env): GenerationMode {
+  if (env.GENERATION_FORCE === "sequential" || env.GENERATION_FORCE === "parallel") return env.GENERATION_FORCE;
+  return plan === "PRO" ? "parallel" : generationMode(env);
 }
 
 /** The requested kinds in generation order (unknown or repeated kinds are dropped). */
@@ -26,6 +35,8 @@ export interface GenerationJob {
   kinds: ResourceKind[];
   /** true: replace all checks (full generate); false: only the checks of `kinds` (single retry). */
   replaceAllChecks: boolean;
+  /** Resolved once when the generation is claimed (teacher plan + env); the runners never read the env themselves. */
+  mode: GenerationMode;
 }
 
 /** What the generation service offers to whichever driver runs the work. */

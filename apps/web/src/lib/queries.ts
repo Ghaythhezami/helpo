@@ -1,5 +1,5 @@
 "use client";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   AdminOverview,
   ClassDetail,
@@ -262,3 +262,11 @@ export const usePracticeQuiz = (lessonId: string, enabled = true) =>
 
 export const useAdminOverview = (enabled = true) =>
   useQuery({ queryKey: ["admin", "overview"], queryFn: () => api<AdminOverview>("/admin/overview"), enabled, retry, staleTime: 15_000, refetchOnWindowFocus: true });
+
+export function useSetTeacherPlan() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, plan }: { id: string; plan: "FREE" | "PRO" }) => api(`/admin/teachers/${id}/plan`, { method: "PUT", body: { plan } }),
+    onSettled: () => void client.invalidateQueries({ queryKey: ["admin", "overview"] }),
+  });
+}

@@ -78,7 +78,7 @@ describe("AuthForm", () => {
     type("Email", "alex@riverside.org");
     type("Password", "longenough1");
     await userEvent.click(screen.getByRole("button", { name: /Create account/ }));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/app"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/app/welcome"));
     expect(authMock.signUp.email).toHaveBeenCalledWith({ name: "Alex Green", email: "alex@riverside.org", password: "longenough1" });
     expect(calls.find((c) => c.path === "/me/school")?.body).toEqual({ name: "Riverside" });
   });
@@ -142,6 +142,26 @@ describe("teacher shell", () => {
     const { classId, setClassId } = useSelectedClassId();
     return <button onClick={() => setClassId("c2")}>class:{classId ?? "none"}</button>;
   }
+
+  it("sends a teacher who has not onboarded to /app/welcome once, and leaves onboarded teachers alone", async () => {
+    mockFetch({ "GET /me": () => ({ body: { ...me, onboarded: false } }), "GET /classes": () => ({ body: classes }) });
+    const first = renderWithProviders(<TeacherShell><p>content</p></TeacherShell>, { scope: "teacher" });
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/app/welcome"));
+    expect(replace.mock.calls.filter((c) => c[0] === "/app/welcome")).toHaveLength(1);
+    first.unmount();
+    replace.mockReset();
+    pathname = "/app/welcome";
+    mockFetch({ "GET /me": () => ({ body: { ...me, onboarded: false } }), "GET /classes": () => ({ body: classes }) });
+    renderWithProviders(<TeacherShell><p>content</p></TeacherShell>, { scope: "teacher" });
+    await screen.findByRole("button", { name: "AG account menu" });
+    expect(replace).not.toHaveBeenCalledWith("/app/welcome");
+    replace.mockReset();
+    pathname = "/app";
+    mockFetch({ "GET /me": () => ({ body: { ...me, onboarded: true } }), "GET /classes": () => ({ body: classes }) });
+    renderWithProviders(<TeacherShell><p>content</p></TeacherShell>, { scope: "teacher" });
+    await screen.findAllByRole("button", { name: "AG account menu" });
+    expect(replace).not.toHaveBeenCalledWith("/app/welcome");
+  });
 
   it("opens the avatar menu and signs out", async () => {
     mockFetch({ "GET /me": () => ({ body: me }), "GET /classes": () => ({ body: classes }) });

@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Put, UseGuards } from "@nestjs/common";
-import { UpdateLocaleBody } from "@helpo/shared";
+import { OnboardingBody, UpdateLocaleBody } from "@helpo/shared";
 import { z } from "zod";
 import { CurrentTeacher, TeacherGuard, type TeacherContext } from "../auth/teacher.guard";
 import { ZodValidationPipe } from "../common/zod.pipe";
@@ -20,6 +20,11 @@ export class MeController {
   @Put("locale")
   setLocale(@CurrentTeacher() t: TeacherContext, @Body(new ZodValidationPipe(UpdateLocaleBody)) body: z.infer<typeof UpdateLocaleBody>) {
     return this.me.setLocale(t.id, body.locale);
+  }
+
+  @Put("onboarding")
+  setOnboarding(@CurrentTeacher() t: TeacherContext, @Body(new ZodValidationPipe(OnboardingBody)) body: z.infer<typeof OnboardingBody>) {
+    return this.me.setOnboarding(t.id, body);
   }
 
   @Put("school")

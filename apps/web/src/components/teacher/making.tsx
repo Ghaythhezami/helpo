@@ -144,7 +144,13 @@ export function Making({ lesson }: { lesson: LessonDetail }) {
                 {generate.isPending ? t("new.making") : t("making.make")}
                 <ArrowRight className="flip" aria-hidden="true" />
               </Button>
-              <span className="muted small">{t("making.quota", { used: lesson.quota.used, limit: lesson.quota.limit, left: quotaLeft })}</span>
+              <span className="muted small">
+                {lesson.quota.plan === "PRO"
+                  ? t("making.plan.pro")
+                  : lesson.quota.dailyLimit !== null
+                    ? t("making.plan.free", { n: lesson.quota.dailyUsed ?? 0, limit: lesson.quota.dailyLimit })
+                    : t("making.quota", { used: lesson.quota.used, limit: lesson.quota.limit, left: quotaLeft })}
+              </span>
             </div>
           </Panel>
         </>

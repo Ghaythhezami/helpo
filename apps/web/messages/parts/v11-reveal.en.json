@@ -1,0 +1,4 @@
+{
+  "gq.reveal.pictureLive": "Picture: {n} of {total} tiles uncovered",
+  "gq.reveal.pictureFull": "Picture revealed: {term}"
+}

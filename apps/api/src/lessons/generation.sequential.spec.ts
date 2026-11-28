@@ -160,4 +160,13 @@ describe("parallel generation (GENERATION_MODE=parallel)", () => {
     const firstFive = statusLog(log).slice(0, 5);
     expect(firstFive.every((s) => s.endsWith(":WORKING"))).toBe(true); // all five were WORKING before the first one finished
   });
+
+  it("the job's mode wins over the environment (a PRO job runs in parallel even when GENERATION_MODE is sequential)", async () => {
+    process.env.GENERATION_MODE = "sequential";
+    const { ai } = countingAi();
+    const { db, service, log } = setup(ai);
+    db.resource.findMany.mockResolvedValue([{ status: "READY" }]);
+    await service.run("L1", ALL, true, "parallel");
+    expect(statusLog(log).slice(0, 5).every((s) => s.endsWith(":WORKING"))).toBe(true);
+  });
 });

@@ -1,7 +1,7 @@
 import type { BloomQuestion } from "@/components/student/game-bits";
 import { bloomAnswers, bloomCorrectCount, bloomMode, bloomReducer, bloomResult, initBloom, type BloomState } from "../bloom";
 import { cleanPairs, hasArabic, initListen, listenLang, listenReducer, listenResult, optionCount, pickWithDistractors, type ListenState } from "../listen";
-import { buildClues, earlyStars, initReveal, maskLongest, revealOptionCount, revealReducer, revealResult, type RevealState } from "../reveal";
+import { buildClues, earlyStars, initReveal, maskLongest, revealOptionCount, revealReducer, revealResult, tilesUncovered, uncoveredTiles, type RevealState } from "../reveal";
 import { initRush, rushReducer, rushResult, rushSeconds, type RushState } from "../rush";
 
 const pairs = [
@@ -204,6 +204,35 @@ describe("reveal clues and reducer", () => {
     expect(revealReducer(s, { type: "pick", index: 0 })).toBe(s);
     expect(revealResult(s).total).toBe(6);
     expect(revealResult(s).hintsUsed).toBe(4);
+  });
+
+  it("picture reveal: tiles uncover per clue step in a seeded order, all on finish", () => {
+    const pics = pairs.map((p, i) => ({ ...p, emoji: i === 0 ? null : "🌱" }));
+    expect(initReveal(pics, "s", "explorer").rounds.find((r) => r.emoji)?.tileOrder).toHaveLength(9);
+    let s = initReveal(pics, "seed", "navigator");
+    const again = initReveal(pics, "seed", "navigator");
+    expect(again.rounds.map((r) => r.tileOrder)).toEqual(s.rounds.map((r) => r.tileOrder));
+    const round = s.rounds.find((r) => r.emoji)!;
+    expect(round.tileOrder).toHaveLength(16);
+    expect([...round.tileOrder].sort((a, b) => a - b)).toEqual(Array.from({ length: 16 }, (_, i) => i));
+    expect(tilesUncovered(16, 1, 4, false)).toBe(3);
+    expect(tilesUncovered(16, 4, 4, false)).toBe(12);
+    expect(tilesUncovered(16, 4, 4, true)).toBe(16);
+    expect(tilesUncovered(9, 1, 2, false)).toBe(3);
+    // the uncovered tiles are a growing prefix of the seeded order
+    s = initReveal(pics, "seed", "navigator");
+    const idx = s.rounds.findIndex((r) => r.emoji);
+    for (let i = 0; i < idx; i++) s = revealReducer(revealReducer(s, { type: "pick", index: s.rounds[i].answer }), { type: "next" });
+    const r = s.rounds[s.round];
+    const first = uncoveredTiles(r, s.shown, false);
+    s = revealReducer(s, { type: "clue" });
+    const second = uncoveredTiles(r, s.shown, false);
+    expect(second.length).toBeGreaterThan(first.length);
+    expect(second.slice(0, first.length)).toEqual(first);
+    s = revealReducer(s, { type: "pick", index: s.rounds[s.round].answer });
+    expect(uncoveredTiles(r, s.shown, s.roundDone)).toHaveLength(16);
+    // text-only rounds have no tiles
+    expect(initReveal(pairs, "s").rounds[0]).toMatchObject({ emoji: null, tileOrder: [] });
   });
 
   it("a reveal on the last round finishes", () => {

@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 import { RATE_LIMIT_KEY } from "./rate-limit";
-import { HourlyLimiter, DEMO_EMAILS, isDemoEmail, lessonQuotaLimit } from "./quota";
+import { HourlyLimiter, DEMO_EMAILS, isDemoEmail, dailyLessonLimit, dailyLimitMessage, lessonQuotaLimit } from "./quota";
 import { REQUEST_ID_HEADER, isQuietPath, requestContext, resolveRequestId, routePattern, type AccessLine } from "./request-context";
 import { ProblemFilter } from "./problem.filter";
 import { notFound } from "./problem";
@@ -177,6 +177,23 @@ describe("demo quota and reserved join codes", () => {
     expect(lessonQuotaLimit("teacher@school.test", env({ MONTHLY_LESSON_QUOTA: "250" }))).toBe(250);
     expect(lessonQuotaLimit(undefined, env({}))).toBe(100);
     expect(isDemoEmail(null)).toBe(false);
+  });
+
+  it("PRO gets PRO_MONTHLY_LESSON_QUOTA (default 300); demo keeps its demo quota whatever the plan", () => {
+    const env = (e: Record<string, string>) => e as unknown as NodeJS.ProcessEnv;
+    expect(lessonQuotaLimit("t@school.test", env({}), "PRO")).toBe(300);
+    expect(lessonQuotaLimit("t@school.test", env({ PRO_MONTHLY_LESSON_QUOTA: "500" }), "PRO")).toBe(500);
+    expect(lessonQuotaLimit("t@school.test", env({ MONTHLY_LESSON_QUOTA: "250" }), "FREE")).toBe(250);
+    expect(lessonQuotaLimit("demo@helpo.test", env({}), "PRO")).toBe(30);
+  });
+
+  it("the FREE daily limit (default 5, FREE_DAILY_LESSON_QUOTA) does not apply to PRO or demo accounts", () => {
+    const env = (e: Record<string, string>) => e as unknown as NodeJS.ProcessEnv;
+    expect(dailyLessonLimit("t@school.test", "FREE", env({}))).toBe(5);
+    expect(dailyLessonLimit("t@school.test", undefined, env({ FREE_DAILY_LESSON_QUOTA: "2" }))).toBe(2);
+    expect(dailyLessonLimit("t@school.test", "PRO", env({}))).toBeNull();
+    expect(dailyLessonLimit("demo@helpo.test", "FREE", env({}))).toBeNull();
+    expect(dailyLimitMessage(5)).toBe("Free plan: 5 lesson kits per day. Try again tomorrow, or ask your admin for Pro.");
   });
 
   it("a per-user hourly limiter blocks after its max and recovers after the hour", () => {

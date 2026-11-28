@@ -26,7 +26,10 @@ Variables on `nibras-api`:
 ```
 DATABASE_URL=${{Postgres.DATABASE_URL}}   REDIS_URL=${{Redis.REDIS_URL}}   NODE_ENV=production
 QUEUE_DRIVER=inline|bullmq                REALTIME=poll|socket              WORKER_ONLY=false
-GENERATION_MODE=sequential|parallel       (default sequential: SLIDES, WORKSHEET, QUIZ, CARDS, GAME one after another; also shapes the BullMQ flow)
+GENERATION_MODE=sequential|parallel       (the FREE plan's mode, default sequential: SLIDES, WORKSHEET, QUIZ, CARDS, GAME one after another; also shapes the BullMQ flow. PRO is always parallel)
+GENERATION_FORCE=sequential|parallel      (optional ops kill switch: overrides the plan-based mode for everyone)
+FREE_DAILY_LESSON_QUOTA=5                 (FREE plan: lesson kits created per UTC day)
+PRO_MONTHLY_LESSON_QUOTA=300              (PRO plan: lessons per month, no daily limit)
 QUIZ_CACHE_TTL_MS=60000                   (optional; memory bound of the in-process quiz content cache)
 WEB_URL / WEB_ORIGIN / BETTER_AUTH_URL = the web origin (https://nibras-web-sage.vercel.app)
 CORS_ORIGINS = extra allowed origins, comma-separated

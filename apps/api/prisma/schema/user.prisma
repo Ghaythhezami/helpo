@@ -8,6 +8,14 @@ model User {
   locale        String      @default("en")
   /// "TEACHER" | "ADMIN"
   role          String      @default("TEACHER")
+  /// "FREE" | "PRO": Free makes the five resources one by one; Pro makes them all at once, with higher limits.
+  plan          String      @default("FREE")
+  /// Teacher onboarding (after sign-up): what and whom they teach. Null onboardedAt = not done yet.
+  subjects      String[]    @default([])
+  gradesTaught  Int[]       @default([])
+  classesTaught Int?
+  studentsTaught Int?
+  onboardedAt   DateTime?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
   sessions      Session[]

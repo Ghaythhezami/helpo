@@ -1,4 +1,4 @@
-import { GAME_TEMPLATES, playableTemplates, type GameContent } from "@helpo/shared";
+import { GAME_TEMPLATES, GameContentSchema, playableTemplates, type GameContent } from "@helpo/shared";
 import type { AiProvider, GenerateOptions, GeneratedResource, LessonContext } from "./ai.provider";
 import { contentProblems, fillBlankProblems, postProcessGame, seededRng, sentenceBuildProblems, spellWordProblems, storyProblems, withGameDefaults } from "./content";
 import { DemoAiProvider } from "./demo.provider";
@@ -167,6 +167,28 @@ describe("game post-processing", () => {
     expect(out.spellWords[0].word).toBe("Leaf");
     const old = postProcessGame({ type: "matching", title: "t", instructions: "i", timeLimitSec: null, pairs: [], gridSize: null, sortBaskets: { yes: "a", no: "b" }, sortItems: [], equationTiles: [] } as unknown as GameContent);
     expect(old).toMatchObject({ fillBlanks: [], sentenceBuilds: [], story: [], spellWords: [], oddOneOut: [], statements: [] });
+  });
+});
+
+describe("picture reveal emoji", () => {
+  it("the prompt asks for one emoji per pair", () => {
+    expect(taskFor("GAME", { suggestedGame: "reveal" })).toMatch(/emoji: ONE single emoji/);
+  });
+
+  it("post-processing keeps a single emoji and nulls text, digits and long strings", async () => {
+    const g = await game();
+    const pairs = ["  🌱 ", "plant", "🌱a", "12", "", "🌱🌱🌱🌱🌱🌱🌱🌱🌱", null, "☀️"].map((emoji, i) => ({ left: `l${i}`, right: `r${i}`, emoji }));
+    const out = postProcessGame({ ...g, pairs });
+    expect(out.pairs.map((p) => p.emoji)).toEqual(["🌱", null, null, null, null, null, null, "☀️"]);
+  });
+
+  it("the demo fills an emoji for its pairs and old pairs without one still validate", async () => {
+    const g = await game();
+    expect(g.pairs.every((p) => typeof p.emoji === "string" && p.emoji.length > 0)).toBe(true);
+    const stored = { ...g, pairs: g.pairs.map(({ left, right }) => ({ left, right })) };
+    expect(GameContentSchema.safeParse(withGameDefaults(stored)).success).toBe(true);
+    expect((withGameDefaults(stored) as GameContent).pairs[0].emoji).toBeNull();
+    expect(contentProblems("GAME", withGameDefaults(stored) as GameContent)).toEqual([]);
   });
 });
 

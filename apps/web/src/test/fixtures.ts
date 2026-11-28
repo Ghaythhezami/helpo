@@ -36,7 +36,7 @@ export const quizContent = {
   ],
 };
 
-const pairs = [["Roots", "Take in water"], ["Leaf", "Makes food"], ["Stem", "Carries water"], ["Flower", "Makes seeds"], ["Seed", "New plant"], ["Sun", "Energy"]].map(([left, right]) => ({ left, right }));
+const pairs = [["Roots", "Take in water"], ["Leaf", "Makes food"], ["Stem", "Carries water"], ["Flower", "Makes seeds"], ["Seed", "New plant"], ["Sun", "Energy"]].map(([left, right]) => ({ left, right, emoji: null }));
 
 export const gameContent: GameContent = {
   type: "matching",
@@ -117,7 +117,7 @@ export const lesson = (extra: Partial<LessonDetail> = {}): LessonDetail =>
     detectedLanguage: "en",
     tokenCount: 100,
     approvedAt: null,
-    quota: { used: 3, limit: 100 },
+    quota: { used: 3, limit: 100, plan: "FREE", dailyUsed: 1, dailyLimit: 5 },
     source: null,
     contentLocale: "en",
     translations: { en: "ready", ar: "ready" },

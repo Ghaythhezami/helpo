@@ -43,7 +43,7 @@ const lesson = {
     { id: "k1", resource: "QUIZ", itemRef: "Q1", kind: "FACT_CHECK", message: "The key says False. Check the wording.", suggestion: "Plants make their own food.", sourcePage: 6, status: "OPEN" },
     { id: "k2", resource: "SLIDES", itemRef: "S2", kind: "READING_LEVEL", message: "Reading level is grade 8.", suggestion: null, sourcePage: null, status: "OPEN" },
   ],
-  trace: { traced: 41, total: 44 }, generation: { startedAt: now, finishedAt: now, seconds: 38 }, blueprint: null, prompt: null, aiWritten: false, detectedLanguage: "en", tokenCount: 1200, approvedAt: null, quota: { used: 3, limit: 100 }, source: null, contentLocale: "en", translations: { en: "ready", ar: "ready" },
+  trace: { traced: 41, total: 44 }, generation: { startedAt: now, finishedAt: now, seconds: 38 }, blueprint: null, prompt: null, aiWritten: false, detectedLanguage: "en", tokenCount: 1200, approvedAt: null, quota: { used: 3, limit: 100, plan: "FREE", dailyUsed: 1, dailyLimit: 5 }, source: null, contentLocale: "en", translations: { en: "ready", ar: "ready" },
 };
 const summaries = ["Photosynthesis", "The water cycle", "Food chains", "States of matter", "Fractions", "Solar system"].map((title, i) => ({ id: i === 0 ? "l1" : `l${i + 1}`, classId: "c1", className: "6B", title, unitTitle: null, lessonNumber: i + 1, status: "READY", openChecks: 0, createdAt: new Date(Date.now() - i * 86400000 * 3).toISOString(), averageScore: i % 2 ? 0.8 : null }));
 const students = ["Sara A.", "Omar K.", "Mia L.", "Ali B."].map((n, i) => ({ id: `s${i}`, displayName: n, fullName: n.replace(".", "yed"), xp: 100, level: 2, streakDays: 1, badges: [] }));

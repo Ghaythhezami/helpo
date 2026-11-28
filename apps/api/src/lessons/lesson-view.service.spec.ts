@@ -161,14 +161,23 @@ describe("LessonViewService summaries and averages", () => {
     expect((await service.summary(row() as never, "en")).averageScore).toBeNull();
   });
 
-  it("quota counts this month's lessons against MONTHLY_LESSON_QUOTA", async () => {
+  it("quota: FREE counts this month and today against MONTHLY_LESSON_QUOTA and the daily limit", async () => {
     const { db, service } = setup();
     process.env.MONTHLY_LESSON_QUOTA = "25";
-    expect(await service.quota("T1")).toEqual({ used: 3, limit: 25 });
+    db.user.findUnique.mockResolvedValue({ email: "t@school.test", plan: "FREE" });
+    expect(await service.quota("T1")).toEqual({ used: 3, limit: 25, plan: "FREE", dailyUsed: 3, dailyLimit: 5 });
     expect(db.lesson.count.mock.calls[0][0].where.teacherId).toBe("T1");
     expect(db.lesson.count.mock.calls[0][0].where.createdAt.gte).toBeInstanceOf(Date);
+    expect(db.lesson.count).toHaveBeenCalledTimes(2); // month + day
     delete process.env.MONTHLY_LESSON_QUOTA;
     expect((await service.quota("T1")).limit).toBe(100);
+  });
+
+  it("quota: PRO has the PRO monthly limit and no daily counter", async () => {
+    const { db, service } = setup();
+    db.user.findUnique.mockResolvedValue({ email: "t@school.test", plan: "PRO" });
+    expect(await service.quota("T1")).toEqual({ used: 3, limit: 300, plan: "PRO", dailyUsed: null, dailyLimit: null });
+    expect(db.lesson.count).toHaveBeenCalledTimes(1);
   });
 });
 

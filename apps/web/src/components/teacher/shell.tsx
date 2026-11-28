@@ -76,6 +76,15 @@ function ShellInner({ children }: { children: ReactNode }) {
     if (me.error instanceof ApiError && me.error.isUnauthorized) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
   }, [me.error, pathname, router]);
 
+  // A teacher who has not finished (or skipped) onboarding is sent to /app/welcome once; strict false so older payloads never redirect.
+  const onboardingSent = useRef(false);
+  const needsOnboarding = me.data?.onboarded === false;
+  useEffect(() => {
+    if (!needsOnboarding || onboardingSent.current || pathname === "/app/welcome") return;
+    onboardingSent.current = true;
+    router.replace("/app/welcome");
+  }, [needsOnboarding, pathname, router]);
+
   useEffect(() => {
     if (!menuOpen) return;
     const onDown = (event: MouseEvent) => {

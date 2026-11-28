@@ -21,6 +21,7 @@ export default async function globalSetup(): Promise<void> {
     AI_MODE: "demo",
     ANTHROPIC_API_KEY: "",
     RATE_LIMIT_DISABLED: "1",
+    FREE_DAILY_LESSON_QUOTA: "1000", // the suite creates far more than 5 lessons per day with one FREE teacher
     BETTER_AUTH_URL: `http://127.0.0.1:${PORT}`,
     WEB_ORIGIN: `http://127.0.0.1:${PORT}`,
     WEB_URL: `http://127.0.0.1:${PORT}`,

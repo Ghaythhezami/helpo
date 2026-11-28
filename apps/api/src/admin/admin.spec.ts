@@ -1,6 +1,9 @@
+import "reflect-metadata";
+import { PlanBody } from "@helpo/shared";
 import { mockPrisma } from "../testing/mock-prisma";
 import { AdminGuard } from "./admin.guard";
 import { adminGuard } from "./bull-board";
+import { AdminController } from "./admin.controller";
 import { AdminService } from "./admin.service";
 
 const ctxFor = (req: Record<string, unknown>) => ({ switchToHttp: () => ({ getRequest: () => req }) }) as never;
@@ -67,6 +70,10 @@ describe("AdminService.overview", () => {
     db.lesson.count.mockResolvedValue(6);
     db.activitySession.count.mockResolvedValue(5);
     db.answer.count.mockResolvedValue(700);
+    db.user.findMany.mockResolvedValue([
+      { id: "U1", name: "Alex Green", email: "alex@school.test", plan: "FREE" },
+      { id: "U2", name: "Demo Teacher", email: "demo@helpo.test", plan: "PRO" },
+    ]);
     db.lesson.groupBy.mockResolvedValue([{ status: "READY", _count: { _all: 5 } }, { status: "FAILED", _count: { _all: 1 } }]);
     db.resource.groupBy.mockResolvedValue([
       { model: "claude-sonnet-5-5", _count: { _all: 20 }, _sum: { tokensIn: 1000, tokensOut: 4000 } },
@@ -96,7 +103,12 @@ describe("AdminService.overview", () => {
     expect(o.runtime).toEqual({ queueDriver: "inline", realtime: "poll", aiMode: "claude", demoLogin: true });
     expect(db.lesson.findMany.mock.calls[0][0].take).toBe(10);
     expect(db.activitySession.findMany.mock.calls[0][0].take).toBe(10);
-    expect(JSON.stringify(o)).not.toMatch(/fullName|password|email/);
+    expect(o.teachers).toEqual([
+      { id: "U1", name: "Alex Green", email: "alex@school.test", plan: "FREE" },
+      { id: "U2", name: "Demo Teacher", email: "demo@helpo.test", plan: "PRO" },
+    ]);
+    expect(db.user.findMany.mock.calls[0][0].take).toBe(200);
+    expect(JSON.stringify(o)).not.toMatch(/fullName|password/);
   });
 
   it("an empty platform and demo AI mode", async () => {
@@ -109,5 +121,27 @@ describe("AdminService.overview", () => {
     expect(o.ai).toEqual({ resources: 0, tokensIn: 0, tokensOut: 0, byModel: [] });
     expect(o.lessonsByStatus).toEqual({});
     expect(o.runtime).toMatchObject({ aiMode: "demo", demoLogin: false, queueDriver: "inline" });
+  });
+});
+
+describe("PUT /admin/teachers/:id/plan", () => {
+  it("is behind the AdminGuard (ADMIN role only) and validates the body", () => {
+    expect(Reflect.getMetadata("__guards__", AdminController)).toContain(AdminGuard);
+    expect(PlanBody.safeParse({ plan: "PRO" }).success).toBe(true);
+    expect(PlanBody.safeParse({ plan: "FREE" }).success).toBe(true);
+    expect(PlanBody.safeParse({ plan: "GOLD" }).success).toBe(false);
+    expect(PlanBody.safeParse({}).success).toBe(false);
+  });
+
+  it("sets the plan of an existing teacher and 404s for an unknown one", async () => {
+    const db = mockPrisma();
+    const service = new AdminService(db);
+    db.user.findUnique.mockResolvedValue({ id: "U1" });
+    expect(await service.setPlan("U1", "PRO")).toEqual({ id: "U1", plan: "PRO" });
+    expect(db.user.update).toHaveBeenCalledWith({ where: { id: "U1" }, data: { plan: "PRO" } });
+    db.user.findUnique.mockResolvedValue(null);
+    db.user.update.mockClear();
+    await expect(service.setPlan("nope", "FREE")).rejects.toMatchObject({ status: 404 });
+    expect(db.user.update).not.toHaveBeenCalled();
   });
 });

@@ -56,6 +56,21 @@
 .sapp .gq-clue .ra { justify-self: start; }
 .sapp[data-band="explorer"] .gq-clue .tx { font-size: 22px; }
 
+/* ---- Reveal: the hidden picture (emoji under fading tiles; transform and opacity only) ---- */
+.sapp .gq-pic-wrap { display: grid; justify-items: center; margin-block: 4px 14px; }
+.sapp .gq-pic {
+  position: relative; inline-size: min(200px, 56vw); aspect-ratio: 1; border-radius: 28px; overflow: hidden;
+  background: #fff; border: 3px solid #d9ccff; display: grid; place-items: center;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.85), 0 12px 20px -14px rgba(91, 63, 217, 0.55);
+}
+.sapp .gq-pic-emoji { font-size: clamp(96px, 28vw, 150px); line-height: 1; user-select: none; }
+.sapp .gq-pic-tiles { position: absolute; inset: 0; display: grid; direction: ltr; }
+.sapp .gq-pic-tile { background: #b9a6f5; border: 1px solid #fff; transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out); }
+.sapp .gq-pic-tile:nth-child(odd) { background: #a48ff0; }
+.sapp .gq-pic-tile.open { opacity: 0; transform: scale(0.6); }
+.sapp .gq-pic.done .gq-pic-emoji { animation: v9-rise var(--dur-base) var(--ease-out) both; }
+.sapp[data-band="explorer"] .gq-pic { inline-size: min(240px, 64vw); }
+
 /* ---- Rush: two columns ---- */
 .sapp .gq-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .sapp .gq-col { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; align-content: start; }
@@ -99,6 +114,8 @@
   .sapp[data-band="explorer"] .gq-tile { font-size: 17px; padding-inline-end: 72px; }
   .sapp .gq-board { max-block-size: calc(100dvh - 200px); overflow-y: auto; }
   .sapp .gq-clues { max-block-size: 26dvh; }
+  .sapp .gq-pic, .sapp[data-band="explorer"] .gq-pic { inline-size: min(150px, 44vw); }
+  .sapp .gq-pic-emoji { font-size: 96px; }
 }
 @media (max-height: 760px) {
   .sapp .gq-board { max-block-size: calc(100dvh - 190px); overflow-y: auto; }
@@ -111,6 +128,8 @@
   .sapp .gq-clue, .sapp .gq-in { animation-name: gq-fade; animation-duration: var(--dur-base); }
   .sapp .gq-tile.sel { transform: none; }
   .sapp .gq-wait .spin { animation: none; }
+  .sapp .gq-pic-tile { transition: none; transform: none; }
+  .sapp .gq-pic.done .gq-pic-emoji { animation: none; }
   .sapp .gq-play, .sapp .gq-opt, .sapp .gq-tile { transition-duration: 0s; }
 }
 @keyframes gq-fade { from { opacity: 0; } to { opacity: 1; } }

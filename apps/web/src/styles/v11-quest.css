@@ -1,0 +1,57 @@
+/* v11 lesson quest: a lesson as one path of games ending in the quiz. Tokens from v7.css. No page scroll: only the stage scrolls. */
+.sapp .quest { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-3); padding-block: var(--sp-2); }
+.sapp .quest-bar { flex: none; display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.sapp .quest-bar h1 { flex: 1; min-width: 0; font: 600 clamp(18px, 2.4vw, 24px) / 1.2 var(--font-fredoka), var(--font-nunito), sans-serif; color: var(--c-text); }
+.sapp .quest-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding-inline: 10px 14px; border-radius: var(--r-pill); background: var(--c-surface); border: 2px solid var(--c-border-strong); color: var(--c-text); font-weight: 800; text-decoration: none; }
+.sapp[data-band="explorer"] .quest-back { min-height: 64px; }
+
+.sapp .quest-card { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); text-align: center; padding: var(--sp-4); background: var(--c-surface-sunk); border: 1px solid var(--c-border); border-radius: var(--r-xl); }
+.sapp .quest-card h2 { font: 600 clamp(20px, 3vw, 28px) / 1.2 var(--font-fredoka), var(--font-nunito), sans-serif; color: var(--c-text); }
+.sapp .quest-card h3 { font-size: var(--fs-md); color: var(--c-text-muted); }
+.sapp .quest-card p { margin: 0; }
+.sapp .quest-stage { flex: 1; min-height: 0; overflow-y: auto; }
+.sapp .quest-actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); justify-content: center; }
+.sapp .qwho { font-weight: var(--fw-strong); color: var(--c-text-muted); }
+.sapp .qpts { font-weight: var(--fw-strong); color: var(--c-text); }
+.sapp .qtotal { font: 600 var(--fs-3xl) / 1.1 var(--font-fredoka), var(--font-nunito), sans-serif; color: var(--c-accent); }
+
+/* the path: a row of nodes on a line, wrapping on a phone */
+.sapp .qmap { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3) var(--sp-4); width: 100%; }
+.sapp .qnode { position: relative; flex: 1 1 110px; max-width: 160px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; border: 0; background: none; text-align: center; }
+.sapp .qnode:not(:last-child)::after { content: ""; position: absolute; top: 24px; inset-inline-start: calc(50% + 28px); width: calc(100% + var(--sp-4) - 56px); height: 3px; border-radius: var(--r-pill); background: var(--c-border-strong); }
+.sapp .qnode[data-state="done"]:not(:last-child)::after { background: var(--c-success); }
+.sapp .qdot { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--c-surface); border: 3px solid var(--c-border-strong); color: var(--c-text-muted); }
+.sapp .qnode[data-state="next"] .qdot { border-color: var(--c-accent); background: var(--c-accent-soft); color: var(--c-accent); box-shadow: 0 0 0 4px var(--c-accent-soft); }
+.sapp .qnode[data-state="done"] .qdot { border-color: var(--c-success); background: var(--c-success-bg); color: var(--c-success); }
+.sapp .qnode[data-state="locked"] { opacity: 0.7; }
+.sapp .qname { font-weight: var(--fw-strong); font-size: var(--fs-sm); color: var(--c-text); overflow-wrap: anywhere; }
+.sapp .qsub { font-size: var(--fs-xs); color: var(--c-text-muted); }
+.sapp .qsub .ic { width: 12px; height: 12px; vertical-align: -1px; margin-inline-end: 2px; }
+.sapp[data-band="explorer"] .qdot { width: 64px; height: 64px; }
+.sapp[data-band="explorer"] .qnode:not(:last-child)::after { top: 32px; inset-inline-start: calc(50% + 40px); width: calc(100% + var(--sp-4) - 80px); }
+.sapp .qmap.compact { flex: none; flex-wrap: nowrap; gap: var(--sp-2); }
+.sapp .qmap.compact .qnode { flex: 1 1 0; max-width: none; }
+.sapp .qmap.compact .qnode:not(:last-child)::after { top: 14px; inset-inline-start: calc(50% + 18px); width: calc(100% + var(--sp-2) - 36px); }
+.sapp .qmap.compact .qdot { width: 28px; height: 28px; border-width: 2px; }
+.sapp .qmap.compact .qdot .ic { width: 14px; height: 14px; }
+.sapp .qmap.compact .qname, .sapp .qmap.compact .qsub, .sapp .qmap.compact .qstars { display: none; }
+.sapp .qmap.compact .qnode[data-state="next"] .qname { display: block; }
+
+.sapp .qstars { display: inline-flex; gap: 2px; }
+.sapp .qstars .ic { width: 18px; height: 18px; color: var(--c-border-strong); fill: none; }
+.sapp .qstars .ic.on { color: var(--c-attention); fill: var(--c-attention); }
+.sapp .qstars.big .ic { width: 44px; height: 44px; }
+
+.sapp .qrecap { list-style: none; margin: 0; padding: 0; width: min(100%, 520px); display: grid; gap: var(--sp-2); }
+.sapp .qrecap li { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); background: var(--c-surface); border: 1px solid var(--c-border); border-radius: var(--r-md); text-align: start; }
+
+@media (max-width: 600px) {
+  .sapp .quest-card { justify-content: flex-start; padding: var(--sp-3); gap: var(--sp-2); }
+  .sapp .qnode { flex-basis: 84px; }
+  .sapp .qnode:not(:last-child)::after { display: none; }
+  .sapp .qstars.big .ic { width: 36px; height: 36px; }
+  .sapp .qtotal { font-size: var(--fs-2xl); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sapp .quest * { transition: none; animation: none; }
+}

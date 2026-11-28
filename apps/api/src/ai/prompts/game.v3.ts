@@ -7,7 +7,7 @@ export const version = "game.v3";
  */
 export const instructions = (suggested: string): string =>
   `Create the game content. type is "${suggested}" (the template to play first). Fill EVERY field so all templates can use it, built only from the blueprint's key concepts, vocabulary and objectives (never outside facts), in the lesson language, at the class reading level: ` +
-  "pairs (6 to 8 term/meaning pairs, for matching and memory), gridSize (number of memory cards, e.g. 12), sortBaskets (two categories) with sortItems (6 to 10 items, a mix of belongsInYes true and false), " +
+  "pairs (6 to 8 term/meaning pairs, for matching and memory; each pair also has an emoji: ONE single emoji that pictures the LEFT term concretely so a child could guess the term from it, or null when no emoji fits; never a flag, never text),gridSize (number of memory cards, e.g. 12), sortBaskets (two categories) with sortItems (6 to 10 items, a mix of belongsInYes true and false), " +
   "equationTiles (4 to 8 steps of the main process in the correct order), statements (6 to 10 true/false statements with isTrue and a short explanation), " +
   "oddOneOut (4 to 6 rounds; each round has EXACTLY 4 short, distinct items, oddIndex = the 0-based position (0 to 3) of the one item that does not belong, and a one-sentence explanation of why it is the odd one out; " +
   "put the odd item at different positions across rounds), " +

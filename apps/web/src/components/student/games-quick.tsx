@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { SPRING } from "@/lib/motion";
 import { bloomAnswers, bloomCorrectCount, bloomReducer, bloomResult, initBloom, type BloomState } from "@/lib/games/bloom";
 import { initListen, listenLang, listenReducer, listenResult, type QuickLevel } from "@/lib/games/listen";
-import { initReveal, REVEAL_AUTO_SECONDS, revealReducer, revealResult, type RevealClue } from "@/lib/games/reveal";
+import { initReveal, REVEAL_AUTO_SECONDS, revealReducer, revealResult, uncoveredTiles, type RevealClue } from "@/lib/games/reveal";
 import { initRush, rushReducer, rushResult, rushSeconds } from "@/lib/games/rush";
 import type { GameResult } from "@/lib/games/result";
 import { DoneBox, PointChips, Tools, useBeep, useReportProgress, useTap, XpPop, type BloomQuestion, type GameProps } from "./game-bits";
@@ -327,6 +327,29 @@ export function ListenGame(props: GameProps) {
 
 /* ---------------------------------- Clue reveal ---------------------------------- */
 
+/** The hidden picture: an emoji under a grid of tiles that fade away in the round's seeded order. Decorative until revealed. */
+function RevealPicture({ emoji, term, order, uncovered, done, cols }: { emoji: string; term: string; order: number[]; uncovered: number; done: boolean; cols: number }) {
+  const { t } = useI18n();
+  const open = new Set(order.slice(0, uncovered));
+  return (
+    <div className="gq-pic-wrap">
+      <div
+        className={`gq-pic ${done ? "done" : ""}`}
+        data-testid="reveal-picture"
+        {...(done ? { role: "img", "aria-label": t("gq.reveal.pictureFull", { term }) } : { "aria-hidden": true })}
+      >
+        <span className="gq-pic-emoji" aria-hidden="true">{emoji}</span>
+        <div className="gq-pic-tiles" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }} aria-hidden="true">
+          {order.map((_, k) => (
+            <span key={k} className={`gq-pic-tile ${open.has(k) ? "open" : ""}`} data-open={open.has(k) ? "true" : "false"} />
+          ))}
+        </div>
+      </div>
+      <p className="sr" role="status" aria-live="polite">{t("gq.reveal.pictureLive", { n: uncovered, total: order.length })}</p>
+    </div>
+  );
+}
+
 export function RevealGame(props: GameProps) {
   const { t } = useI18n();
   const { level, explorer, studio } = levelOf(props);
@@ -382,6 +405,16 @@ export function RevealGame(props: GameProps) {
       <div className="board gq-board">
         {state.finished && <Win result={result} />}
         <p className="muted how">{t("gq.reveal.how")}</p>
+        {round.emoji && (
+          <RevealPicture
+            emoji={round.emoji}
+            term={round.term}
+            order={round.tileOrder}
+            uncovered={uncoveredTiles(round, state.shown, state.roundDone).length}
+            done={state.roundDone}
+            cols={explorer ? 3 : 4}
+          />
+        )}
         <ol className="gq-clues" aria-label={t("gq.reveal.clueN", { n: state.shown, total: round.clues.length })}>
           {round.clues.slice(0, state.shown).map((c, i) => (
             <li key={`${state.round}:${i}`} className={`gq-clue ${c.kind === "text" && c.full ? "full" : ""}`}>

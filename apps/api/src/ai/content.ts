@@ -201,7 +201,9 @@ export function withGameDefaults<T>(content: T): T {
   if (!content || typeof content !== "object") return content;
   const g = content as Record<string, unknown>;
   const fill = (key: string) => (Array.isArray(g[key]) ? g[key] : []);
-  return { ...g, statements: fill("statements"), oddOneOut: fill("oddOneOut"), fillBlanks: fill("fillBlanks"), sentenceBuilds: fill("sentenceBuilds"), story: fill("story"), spellWords: fill("spellWords") } as T;
+  // pairs gained an emoji (picture reveal): older stored pairs have none, read as null
+  const pairs = Array.isArray(g.pairs) ? g.pairs.map((p) => (p && typeof p === "object" && !("emoji" in p) ? { ...p, emoji: null } : p)) : g.pairs;
+  return { ...g, pairs, statements: fill("statements"), oddOneOut: fill("oddOneOut"), fillBlanks: fill("fillBlanks"), sentenceBuilds: fill("sentenceBuilds"), story: fill("story"), spellWords: fill("spellWords") } as T;
 }
 
 const BLANK = "___";
@@ -431,7 +433,16 @@ export function postProcessGame(input: GameContent, rng: () => number = Math.ran
   )
     .filter((w) => !/\s/.test(w.word) && [...w.word].length >= 3 && [...w.word].length <= 12 && w.hint.length > 0)
     .slice(0, MAX_GAME_ITEMS.spellWords);
-  return { ...g, oddOneOut: rounds, fillBlanks, sentenceBuilds, story, spellWords };
+  const pairs = g.pairs.map((p) => ({ ...p, emoji: cleanEmoji(p.emoji) }));
+  return { ...g, pairs, oddOneOut: rounds, fillBlanks, sentenceBuilds, story, spellWords };
+}
+
+/** A pair's picture: one short emoji, never text. Anything with letters or digits (or very long) becomes null. */
+export function cleanEmoji(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const e = value.trim();
+  if (!e || e.length > 8 || /[\p{L}\p{N}]/u.test(e)) return null;
+  return e;
 }
 
 /** Mulberry32, so tests (and the demo) can shuffle deterministically. */

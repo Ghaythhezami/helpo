@@ -36,7 +36,7 @@ describe("spell word fallback (LETTERS)", () => {
   });
 
   it("keeps a full list and tops a short one up from the vocabulary, never repeating a word", () => {
-    const pairs = ["Roots", "Stem", "Leaf", "Seed", "Sun", "Water", "Soil"].map((w) => ({ left: w, right: `meaning of ${w}` }));
+    const pairs = ["Roots", "Stem", "Leaf", "Seed", "Sun", "Water", "Soil"].map((w) => ({ left: w, right: `meaning of ${w}`, emoji: null }));
     const full = Array.from({ length: 4 }, (_, i) => ({ word: `Own${i}`, hint: "h" }));
     expect(mergedSpellWords({ spellWords: full, pairs })).toEqual(full);
     const short = mergedSpellWords({ spellWords: [{ word: "Leaf", hint: "h" }], pairs });
@@ -75,7 +75,7 @@ describe("playable templates from the stored content plus the derived sources", 
   it("LETTERS falls back to the vocabulary when the stored spell words are short or missing", () => {
     const withoutOwn = playableFor({ ...game, spellWords: [] }, quiz, "EXPLORER");
     expect(withoutOwn).toContain("LETTERS"); // the plant pairs hold single words such as Sunlight, Roots and Leaf
-    expect(playableFor({ ...game, spellWords: [], pairs: [{ left: "Two words", right: "x" }] }, quiz, "EXPLORER")).not.toContain("LETTERS");
+    expect(playableFor({ ...game, spellWords: [], pairs: [{ left: "Two words", right: "x", emoji: null }] }, quiz, "EXPLORER")).not.toContain("LETTERS");
   });
 
   it("an older stored game (no new fields) still loads and plays what it always played, plus the derived games", () => {

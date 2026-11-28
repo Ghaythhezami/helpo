@@ -45,6 +45,9 @@ export function simplifyText(text: string): string {
   return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
 }
 
+/** Pictures for the demo's picture-reveal game (no AI, no cost). */
+const DEMO_PICTURES = ["🌱", "☀️", "💧", "🍃", "🌍", "🔬", "🧪"];
+
 /** Keys whose values are identifiers or enums and must survive translation unchanged. */
 const KEEP_KEYS = new Set(["id", "type", "visual", "bloom", "objectiveCode", "objectiveCodes", "code", "kind", "resource", "itemRef", "belongsInYes", "sourcePage", "difficulty", "language", "suggestedGameType", "gradeLevel", "layout", "tag", "level", "correct", "isTrue", "timeLimitSec", "points", "gridSize", "totalPoints", "emoji", "sourcePage"]);
 
@@ -667,7 +670,7 @@ export class DemoAiProvider implements AiProvider {
       title: S.gameTitle(topic.plants, topic.title),
       instructions: S.gameInstructions,
       timeLimitSec: null,
-      pairs: T.slice(0, 7).map((t) => ({ left: t.term, right: t.def })),
+      pairs: T.slice(0, 7).map((t, i) => ({ left: t.term, right: t.def, emoji: DEMO_PICTURES[i % DEMO_PICTURES.length] })),
       gridSize: 14,
       sortBaskets: topic.sortBaskets,
       sortItems: [yes[0], no[0], yes[1], no[1], yes[2], no[2], yes[3]],

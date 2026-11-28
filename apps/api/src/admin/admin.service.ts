@@ -1,6 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import type { AdminOverview } from "@helpo/shared";
 import { isDemoMode } from "../ai/ai.provider";
+import { notFound } from "../common/problem";
+import { asPlan } from "../common/quota";
 import { pickText } from "../common/i18n";
 import { selectDrivers } from "../jobs/job-queue";
 import { PrismaService } from "../prisma/prisma.service";
@@ -11,9 +13,10 @@ export class AdminService {
 
   async overview(env: NodeJS.ProcessEnv = process.env): Promise<AdminOverview> {
     const p = this.prisma;
-    const [schools, teachers, classes, students, lessons, sessions, answers, byStatus, byModel, recentLessons, recentSessions] = await Promise.all([
+    const [schools, teachers, teacherRows, classes, students, lessons, sessions, answers, byStatus, byModel, recentLessons, recentSessions] = await Promise.all([
       p.school.count(),
       p.user.count(),
+      p.user.findMany({ orderBy: { createdAt: "desc" }, take: 200, select: { id: true, name: true, email: true, plan: true } }),
       p.classRoom.count(),
       p.student.count(),
       p.lesson.count(),
@@ -37,7 +40,15 @@ export class AdminService {
       },
       recentLessons: recentLessons.map((l) => ({ id: l.id, title: pickText(l.titleEn, l.titleAr, "en") ?? "", teacherName: l.teacher.name, status: l.status, createdAt: l.createdAt.toISOString() })),
       recentSessions: recentSessions.map((s) => ({ id: s.id, type: s.type, joinCode: s.joinCode, status: s.status, joined: s._count.participants, createdAt: s.createdAt.toISOString() })),
+      teachers: teacherRows.map((u) => ({ id: u.id, name: u.name, email: u.email, plan: asPlan(u.plan) })),
       runtime: { queueDriver: drivers.queue, realtime: drivers.realtime, aiMode: isDemoMode(env) ? "demo" : "claude", demoLogin: env.DEMO_LOGIN === "true" },
     };
+  }
+
+  async setPlan(userId: string, plan: "FREE" | "PRO"): Promise<{ id: string; plan: "FREE" | "PRO" }> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!user) throw notFound("Teacher");
+    await this.prisma.user.update({ where: { id: userId }, data: { plan } });
+    return { id: userId, plan };
   }
 }

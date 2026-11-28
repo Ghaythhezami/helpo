@@ -153,7 +153,7 @@ export const GameContentSchema = z.object({
   title: z.string(),
   instructions: z.string(),
   timeLimitSec: z.number().int().nullable(),
-  pairs: z.array(z.object({ left: z.string(), right: z.string() })).describe("matching / memory: 6 to 8 pairs"),
+  pairs: z.array(z.object({ left: z.string(), right: z.string(), emoji: z.string().nullable().describe("reveal: ONE emoji picturing the left term, or null") })).describe("matching / memory / reveal: 6 to 8 pairs"),
   gridSize: z.number().int().nullable().describe("memory: number of cards, e.g. 12"),
   sortBaskets: z.object({ yes: z.string(), no: z.string() }).describe("sorting: two categories"),
   sortItems: z.array(z.object({ label: z.string(), belongsInYes: z.boolean() })).describe("sorting: 6 to 10 items"),
@@ -402,3 +402,19 @@ export const ChallengeRoundBody = z.object({
 
 /** Teacher controls for a running challenge. */
 export const ChallengeActionBody = z.object({ action: z.enum(["start", "nextRound", "endRound", "finish", "reshuffleTeams"]) });
+
+/** PUT /me/onboarding: what the teacher teaches (all optional; an empty body means "skip for now"). */
+export const OnboardingBody = z.object({
+  subjects: z.array(z.string().trim().min(1).max(40)).max(8).default([]),
+  gradesTaught: z
+    .array(z.number().int().min(1).max(12))
+    .max(12)
+    .refine((a) => new Set(a).size === a.length, "Grades must be unique")
+    .default([]),
+  classesTaught: z.number().int().min(0).max(50).nullable().default(null),
+  studentsTaught: z.number().int().min(0).max(2000).nullable().default(null),
+});
+export type OnboardingInput = z.infer<typeof OnboardingBody>;
+
+/** PUT /admin/teachers/:id/plan: the generation and quota plan of a teacher (ADMIN only). */
+export const PlanBody = z.object({ plan: z.enum(["FREE", "PRO"]) });

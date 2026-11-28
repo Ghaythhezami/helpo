@@ -100,6 +100,7 @@ const overview = {
   recentLessons: [{ id: "l1", title: "Fractions", teacherName: "Alex", status: "READY", createdAt: "2026-11-20T10:00:00.000Z" }],
   recentSessions: [{ id: "s1", type: "LIVE", joinCode: "202020", status: "CLOSED", joined: 3, createdAt: "2026-11-20T10:00:00.000Z" }],
   runtime: { queueDriver: "bullmq", realtime: "socket.io", aiMode: "claude", demoLogin: true },
+  teachers: [{ id: "u2", name: "Sam Teacher", email: "sam@school.test", plan: "FREE" }],
 };
 const baseMe = { id: "u1", name: "Alex Green", email: "a@b.c", school: { id: "s", name: "Riverside", slug: "riverside" } };
 
@@ -112,6 +113,8 @@ describe("Admin", () => {
     expect(screen.getByText("claude-x")).toBeInTheDocument();
     expect(screen.getByText("202020")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Open queues/ })).toHaveAttribute("href", expect.stringContaining("/admin/queues"));
+    expect(screen.getByText("sam@school.test")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Make Pro" })).toBeInTheDocument();
   });
 
   it("builds the queue link only for the bullmq driver", () => {

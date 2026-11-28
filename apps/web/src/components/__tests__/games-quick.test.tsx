@@ -19,13 +19,13 @@ const pairs = [
   { left: "Flower", right: "Makes seeds for new plants" },
   { left: "Seed", right: "Grows into a new plant" },
   { left: "Sun", right: "Gives energy" },
-];
+].map((p) => ({ ...p, emoji: null as string | null }));
 const arPairs = [
   { left: "جذر", right: "يمتص الماء من التربة" },
   { left: "ورقة", right: "تصنع الغذاء من ضوء الشمس" },
   { left: "ساق", right: "تنقل الماء إلى أعلى النبتة" },
   { left: "زهرة", right: "تصنع البذور للنباتات الجديدة" },
-];
+].map((p) => ({ ...p, emoji: null as string | null }));
 const base = { content: { ...gameContent, pairs, timeLimitSec: null }, seed: "s", explorer: false, sound: false, busy: false };
 const explorerBase = { ...base, explorer: true, band: "EXPLORER" as const };
 
@@ -265,6 +265,23 @@ describe("Clue reveal", () => {
     press(/^Next clue$/);
     press(/^Next clue$/);
     expect(document.querySelectorAll(".gq-clue .ra").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("an item with an emoji shows covered tiles and a live count; one without shows no picture", () => {
+    const withPics = pairs.map((p) => ({ ...p, emoji: "🌱" }));
+    const { unmount } = renderWithProviders(<RevealGame {...base} content={{ ...base.content, pairs: withPics }} onFinish={jest.fn()} />);
+    expect(document.querySelectorAll(".gq-pic-tile")).toHaveLength(16);
+    expect(screen.getByTestId("reveal-picture")).toHaveAttribute("aria-hidden", "true");
+    expect(status()).toContain("Picture: 3 of 16 tiles uncovered");
+    press(/^Next clue$/);
+    expect(status()).toContain("Picture: 6 of 16 tiles uncovered");
+    unmount();
+    const ex = renderWithProviders(<RevealGame {...explorerBase} content={{ ...base.content, pairs: withPics }} onFinish={jest.fn()} />);
+    expect(document.querySelectorAll(".gq-pic-tile")).toHaveLength(9);
+    ex.unmount();
+    renderWithProviders(<RevealGame {...base} onFinish={jest.fn()} />);
+    expect(screen.queryByTestId("reveal-picture")).not.toBeInTheDocument();
+    expect(document.querySelectorAll(".gq-pic-tile")).toHaveLength(0);
   });
 
   it("renders in Arabic and handles lessons with too few ideas", () => {

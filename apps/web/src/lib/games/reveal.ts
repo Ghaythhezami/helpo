@@ -40,9 +40,32 @@ export function buildClues(term: string, definition: string): RevealClue[] {
   return clues;
 }
 
+/** Picture tiles: 3x3 for Explorer, 4x4 otherwise. */
+export function revealTileCount(level: QuickLevel): number {
+  return level === "explorer" ? 9 : 16;
+}
+
+/**
+ * Tiles uncovered so far: each clue step uncovers an equal share (clue k of n shows k/(n+1) of the picture), and the
+ * rest opens when the round is over. Never fewer than one tile per step so the picture always moves.
+ */
+export function tilesUncovered(total: number, shown: number, clueCount: number, done: boolean): number {
+  if (done) return total;
+  return Math.min(total - 1, Math.max(shown, Math.floor((total * shown) / (clueCount + 1))));
+}
+
+/** The tile indexes that are uncovered, in the round's seeded order. */
+export function uncoveredTiles(round: RevealRound, shown: number, done: boolean): number[] {
+  return round.tileOrder.slice(0, tilesUncovered(round.tileOrder.length, shown, round.clues.length, done));
+}
+
 export interface RevealRound {
   term: string;
   clues: RevealClue[];
+  /** The picture, or null (text-only round). */
+  emoji: string | null;
+  /** Seeded order in which the picture tiles uncover (empty without a picture). */
+  tileOrder: number[];
   options: string[];
   answer: number;
 }
@@ -93,7 +116,9 @@ export function initReveal(pairs: PairContent[] | undefined, seed = "reveal", le
           .slice(0, REVEAL_MAX_ROUNDS)
           .map((p, i) => {
             const { options, answer } = pickWithDistractors(p.left, terms.map((t) => t.left), revealOptionCount(level), `${seed}:${i}`);
-            return { term: p.left, clues: buildClues(p.left, p.right), options, answer };
+            const emoji = p.emoji ?? null;
+            const tileOrder = emoji ? shuffleSeeded(Array.from({ length: revealTileCount(level) }, (_, k) => k), `${seed}:tiles:${i}`) : [];
+            return { term: p.left, clues: buildClues(p.left, p.right), emoji, tileOrder, options, answer };
           });
   return {
     rounds,

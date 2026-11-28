@@ -318,6 +318,14 @@ describe("Whiteboard", () => {
 });
 
 describe("Making and class manager", () => {
+  it("shows the plan next to the make button: Free counts today's kits, Pro says all five at once", () => {
+    const free = renderWithProviders(<Making lesson={lesson({ status: "ANALYZED", resources: [], quota: { used: 3, limit: 100, plan: "FREE", dailyUsed: 2, dailyLimit: 5 } })} />, { scope: "teacher" });
+    expect(screen.getByText("Free plan · made one by one · 2 of 5 today")).toBeInTheDocument();
+    free.unmount();
+    renderWithProviders(<Making lesson={lesson({ status: "ANALYZED", resources: [], quota: { used: 3, limit: 300, plan: "PRO", dailyUsed: null, dailyLimit: null } })} />, { scope: "teacher" });
+    expect(screen.getByText("Pro plan · all five at once")).toBeInTheDocument();
+  });
+
   it("lets the teacher make the kit from the blueprint step and retry a failed resource", async () => {
     const { calls } = mockFetch({ "POST /lessons/l1/generate": () => ({ body: {} }), "POST /lessons/l1/resources/GAME/retry": () => ({ body: {} }) });
     const { unmount } = renderWithProviders(<Making lesson={lesson({ status: "ANALYZED", resources: [] })} />, { scope: "teacher" });

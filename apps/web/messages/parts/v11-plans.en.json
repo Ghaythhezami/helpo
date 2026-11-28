@@ -1,0 +1,10 @@
+{
+  "making.plan.free": "Free plan · made one by one · {n} of {limit} today",
+  "making.plan.pro": "Pro plan · all five at once",
+  "admin.teachers": "Teachers and plans",
+  "admin.plan.free": "Free",
+  "admin.plan.pro": "Pro",
+  "admin.plan.makePro": "Make Pro",
+  "admin.plan.makeFree": "Make Free",
+  "admin.plan.failed": "Could not change the plan. Try again."
+}

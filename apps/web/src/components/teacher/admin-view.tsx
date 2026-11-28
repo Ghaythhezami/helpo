@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import type { AdminOverview } from "@helpo/shared";
 import { Activity, Cpu, ExternalLink, ListTree } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import { useAdminOverview, useMe } from "@/lib/queries";
+import { useAdminOverview, useMe, useSetTeacherPlan } from "@/lib/queries";
 import { relativeDay } from "@/lib/format";
 import { Pill } from "@/components/ui/pill";
 import { Async, LoadingState } from "@/components/ui/states";
@@ -37,6 +37,7 @@ export function AdminView() {
 
 function Dashboard({ data }: { data: AdminOverview }) {
   const { t } = useI18n();
+  const setPlan = useSetTeacherPlan();
   const queues = queuesUrl(data);
   const statuses = Object.entries(data.lessonsByStatus);
   const maxStatus = Math.max(1, ...statuses.map(([, n]) => n));
@@ -101,6 +102,26 @@ function Dashboard({ data }: { data: AdminOverview }) {
               </tbody>
             </table>
           </div>
+        </section>
+
+        <section className="panel" aria-labelledby="ad-teachers">
+          <h2 id="ad-teachers">{t("admin.teachers")}</h2>
+          {setPlan.isError && <p className="err" role="alert">{t("admin.plan.failed")}</p>}
+          <ul className="admin-scroll admin-list">
+            {data.teachers.length === 0 && <li className="muted">{t("admin.none")}</li>}
+            {data.teachers.map((u) => {
+              const next = u.plan === "PRO" ? "FREE" : "PRO";
+              return (
+                <li key={u.id}>
+                  <span className="t"><b>{u.name}</b><small><bdi dir="ltr">{u.email}</bdi></small></span>
+                  <Pill tone={u.plan === "PRO" ? "ready" : "neu"} icon={false}>{u.plan === "PRO" ? t("admin.plan.pro") : t("admin.plan.free")}</Pill>
+                  <button type="button" className="btn sm sec" disabled={setPlan.isPending && setPlan.variables?.id === u.id} onClick={() => setPlan.mutate({ id: u.id, plan: next })}>
+                    {next === "PRO" ? t("admin.plan.makePro") : t("admin.plan.makeFree")}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </section>
 
         <section className="panel" aria-labelledby="ad-lessons">

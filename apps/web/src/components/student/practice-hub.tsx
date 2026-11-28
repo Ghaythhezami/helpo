@@ -2,9 +2,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { GAME_KINDS, GAME_TEMPLATES, type GameKind, type StudentPractice } from "@helpo/shared";
-import { ArrowDownUp, CircleCheck, Eye, Flame, Flower2, Headphones, LayoutGrid, ListOrdered, NotebookPen, Radio, Route as RouteIcon, ScanSearch, Shuffle, Sprout, Star, Swords, TextCursorInput, WrapText, type LucideIcon } from "lucide-react";
+import { ArrowDownUp, CircleCheck, Eye, Flame, Flower2, Headphones, LayoutGrid, ListOrdered, NotebookPen, Radio, Route as RouteIcon, ScanSearch, Map as MapIcon, Shuffle, Sprout, Star, Swords, TextCursorInput, WrapText, type LucideIcon } from "lucide-react";
 import { ApiError } from "@/lib/api";
 import { isChallengeSession } from "@/lib/challenge";
+import { questStops } from "@/lib/games/quest";
 import { useI18n, type TFunction } from "@/lib/i18n";
 import { usePractice, useStudentHome } from "@/lib/queries";
 import { ButtonLink } from "@/components/ui/button";
@@ -68,6 +69,7 @@ export function PracticeHub() {
 function Hub({ data }: { data: StudentPractice }) {
   const { t, locale } = useI18n();
   const home = useStudentHome();
+  const band = home.data?.band ?? "NAVIGATOR";
   const open = data.open
     .map((o) => ({ o, href: openHref(o, data.lessons) }))
     .filter((x): x is { o: Open; href: string } => x.href !== null);
@@ -114,6 +116,11 @@ function Hub({ data }: { data: StudentPractice }) {
                   <Stars n={l.bestStars} />
                 </div>
                 <div className="lacts">
+                  {questStops(l.games, band).length >= 2 && (
+                    <ButtonLink href={`/play/quest/${l.lessonId}`} title={t("quest.hub.sub")}>
+                      <MapIcon className="ic" aria-hidden="true" />{t("quest.hub")}
+                    </ButtonLink>
+                  )}
                   {l.quizQuestions > 0 && <ButtonLink href={`/play/practice/${l.lessonId}`}>{t("practice.quiz", { n: l.quizQuestions })}</ButtonLink>}
                   {l.games.length > 0 && (
                     <ButtonLink variant="secondary" href={`/play/arena/${l.lessonId}`} title={t("solo.hub.sub")}>

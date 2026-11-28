@@ -12,7 +12,7 @@ jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }), us
 jest.setTimeout(60000);
 
 const labels: ArenaLabels = { yes: "True", no: "False", odd: "Which one does not belong?", pair: "What goes with {x}?", fill: "", tf: "" };
-const pairs = ["Root", "Stem", "Leaf", "Flower", "Seed"].map((left, i) => ({ left, right: ["water", "support", "food", "pollen", "new plant"][i] }));
+const pairs = ["Root", "Stem", "Leaf", "Flower", "Seed"].map((left, i) => ({ left, emoji: null, right: ["water", "support", "food", "pollen", "new plant"][i] }));
 const full: GameContent = { ...gameContent, ...v10Content, pairs };
 // fill blanks and odd rounds only: every question has 3 or 4 options, so a hint always has something to remove
 const choices: GameContent = { ...full, statements: [], pairs: [] };

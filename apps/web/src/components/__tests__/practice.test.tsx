@@ -49,8 +49,9 @@ describe("practice hub", () => {
     const first = within(list).getAllByRole("listitem")[0];
     expect(within(first).getByRole("heading", { name: "4. Photosynthesis" })).toBeInTheDocument();
     expect(within(first).getByRole("link", { name: "Quiz · 10 questions" })).toHaveAttribute("href", "/play/practice/l1");
-    expect(within(first).getAllByRole("link")).toHaveLength(7);
+    expect(within(first).getAllByRole("link")).toHaveLength(8);
     expect(within(first).getByRole("link", { name: /Arena/ })).toHaveAttribute("href", "/play/arena/l1");
+    expect(within(first).getByRole("link", { name: "Lesson quest" })).toHaveAttribute("href", "/play/quest/l1");
     expect(within(first).getByRole("link", { name: "Match it" })).toHaveAttribute("href", "/play/games/l1/MATCH");
     expect(within(first).getByRole("link", { name: "True or false rush" })).toHaveAttribute("href", "/play/games/l1/TRUE_FALSE");
     expect(within(first).getByRole("img", { name: "Best: 2 of 3 stars" })).toBeInTheDocument();
@@ -67,7 +68,7 @@ describe("practice hub", () => {
     mockFetch({ "GET /play/practice": () => ({ body: practice({ open: [], lessons }) }), "GET /play/me": () => ({ body: me }) });
     renderWithProviders(<PracticeHub />, { scope: "student" });
     const list = await screen.findByRole("list", { name: "Lessons to practice" });
-    expect(within(list).getAllByRole("link").map((a) => a.textContent)).toEqual(["Arena: you vs the computer", "Sort it", "Build the sequence", "Odd one out", "Match it", "True or false rush", "Memory cards"]);
+    expect(within(list).getAllByRole("link").map((a) => a.textContent)).toEqual(["Lesson quest", "Arena: you vs the computer", "Sort it", "Build the sequence", "Odd one out", "Match it", "True or false rush", "Memory cards"]);
     expect(within(list).getByRole("link", { name: "Odd one out" })).toHaveAttribute("href", "/play/games/l1/ODD_ONE_OUT");
     expect(openHref({ sessionId: "s", type: "GAME", joinCode: "1", lessonTitle: "Photosynthesis" }, lessons)).toBe("/play/games/l1/SORT");
   });

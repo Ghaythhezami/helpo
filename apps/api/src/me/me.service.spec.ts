@@ -1,3 +1,8 @@
+import "reflect-metadata";
+import { OnboardingBody } from "@helpo/shared";
+import { GUARDS_METADATA } from "@nestjs/common/constants";
+import { TeacherGuard } from "../auth/teacher.guard";
+import { MeController } from "./me.controller";
 import { mockPrisma } from "../testing/mock-prisma";
 import { MeService } from "./me.service";
 
@@ -13,6 +18,12 @@ describe("MeService", () => {
     const { db, service } = setup();
     db.user.findUnique.mockResolvedValue(user({ locale: "ar", school: { id: "SC1", name: "Riverside Middle School", slug: "riverside-middle-school", createdAt: new Date() } }));
     expect(await service.get("T1")).toEqual({
+      plan: "FREE",
+      subjects: [],
+      gradesTaught: [],
+      classesTaught: null,
+      studentsTaught: null,
+      onboarded: false,
       id: "T1",
       name: "Alex Green",
       email: "alex@x.test",
@@ -67,5 +78,53 @@ describe("MeService", () => {
     const me = await service.setLocale("T1", "ar");
     expect(db.user.update).toHaveBeenCalledWith({ where: { id: "T1" }, data: { locale: "ar" } });
     expect(me.locale).toBe("ar");
+  });
+  it("exposes plan and the onboarding profile; onboarded follows onboardedAt", async () => {
+    const { db, service } = setup();
+    db.user.findUnique.mockResolvedValue(user({ plan: "PRO", subjects: ["Science"], gradesTaught: [7, 8], classesTaught: 4, studentsTaught: 120, onboardedAt: new Date() }));
+    expect(await service.get("T1")).toMatchObject({ plan: "PRO", subjects: ["Science"], gradesTaught: [7, 8], classesTaught: 4, studentsTaught: 120, onboarded: true });
+  });
+
+  it("setOnboarding stores the profile (grades sorted) and sets onboardedAt", async () => {
+    const { db, service } = setup();
+    db.user.findUnique.mockResolvedValue(user({ onboardedAt: new Date() }));
+    await service.setOnboarding("T1", OnboardingBody.parse({ subjects: ["Science"], gradesTaught: [8, 7], classesTaught: 3, studentsTaught: 90 }));
+    const arg = db.user.update.mock.calls[0][0];
+    expect(arg.where).toEqual({ id: "T1" });
+    expect(arg.data).toMatchObject({ subjects: ["Science"], gradesTaught: [7, 8], classesTaught: 3, studentsTaught: 90 });
+    expect(arg.data.onboardedAt).toBeInstanceOf(Date);
+  });
+
+  it("an empty body (skip) still sets onboardedAt", async () => {
+    const { db, service } = setup();
+    db.user.findUnique.mockResolvedValue(user({ onboardedAt: new Date() }));
+    const me = await service.setOnboarding("T1", OnboardingBody.parse({}));
+    expect(db.user.update.mock.calls[0][0].data).toMatchObject({ subjects: [], gradesTaught: [], classesTaught: null, studentsTaught: null });
+    expect(db.user.update.mock.calls[0][0].data.onboardedAt).toBeInstanceOf(Date);
+    expect(me.onboarded).toBe(true);
+  });
+});
+
+describe("OnboardingBody", () => {
+  it("trims subjects and accepts the full shape", () => {
+    expect(OnboardingBody.parse({ subjects: ["  Math "], gradesTaught: [1, 12], classesTaught: 0, studentsTaught: 2000 }).subjects).toEqual(["Math"]);
+  });
+  it.each([
+    ["more than 8 subjects", { subjects: Array.from({ length: 9 }, (_, i) => `s${i}`) }],
+    ["an empty subject", { subjects: ["   "] }],
+    ["a 41 character subject", { subjects: ["x".repeat(41)] }],
+    ["grade 0", { gradesTaught: [0] }],
+    ["grade 13", { gradesTaught: [13] }],
+    ["duplicate grades", { gradesTaught: [7, 7] }],
+    ["51 classes", { classesTaught: 51 }],
+    ["negative students", { studentsTaught: -1 }],
+    ["2001 students", { studentsTaught: 2001 }],
+    ["a fractional count", { classesTaught: 2.5 }],
+  ])("rejects %s", (_name, body) => {
+    expect(OnboardingBody.safeParse(body).success).toBe(false);
+  });
+  it("PUT /me/onboarding is behind the teacher guard", () => {
+    const guards = Reflect.getMetadata(GUARDS_METADATA, MeController) as unknown[];
+    expect(guards).toContain(TeacherGuard);
   });
 });

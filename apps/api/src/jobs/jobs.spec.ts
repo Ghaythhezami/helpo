@@ -1,6 +1,6 @@
 import { LIMITS } from "@helpo/shared";
 import { BACKOFF_MS, CHILD_JOB_OPTS, GENERATION_QUEUE, JOB_ATTEMPTS, buildFlow, withTimeout } from "./bullmq.queue";
-import { InlineJobQueue, PollEventBus, generationMode, orderKinds, selectDrivers } from "./job-queue";
+import { InlineJobQueue, PollEventBus, generationMode, orderKinds, resolveGenerationMode, selectDrivers } from "./job-queue";
 import { createEventBus, createJobQueue } from "./jobs.module";
 import { SocketEventBus, socketHub } from "../realtime/socket-hub";
 
@@ -28,10 +28,10 @@ describe("driver selection", () => {
 });
 
 describe("BullMQ flow definition", () => {
-  const job = { lessonId: "L1", kinds: ["QUIZ", "CARDS"] as never, replaceAllChecks: true };
+  const job = { lessonId: "L1", kinds: ["QUIZ", "CARDS"] as never, replaceAllChecks: true, mode: "sequential" as const };
 
   it("sequential (the default): a chain, so SLIDES runs first and GAME last, each step passing the baton even if it fails", () => {
-    const all = buildFlow({ lessonId: "L1", kinds: ["GAME", "CARDS", "QUIZ", "WORKSHEET", "SLIDES"] as never, replaceAllChecks: true }, "sequential");
+    const all = buildFlow({ lessonId: "L1", kinds: ["GAME", "CARDS", "QUIZ", "WORKSHEET", "SLIDES"] as never, replaceAllChecks: true, mode: "sequential" });
     expect(all.children).toHaveLength(1); // the parent waits for ONE child: the last step
     const order: string[] = [];
     for (let node = all.children[0] as { name: string; children?: unknown[] } | undefined; node; node = node.children?.[0] as typeof node) order.push(node.name);
@@ -39,27 +39,34 @@ describe("BullMQ flow definition", () => {
     const second = (all.children[0] as { children: { opts: object }[] }).children[0];
     expect(second.opts).toMatchObject({ ignoreDependencyOnFailure: true, attempts: JOB_ATTEMPTS });
     // idempotent: the same ids as the parallel flow, and a single-resource retry is a chain of one
-    const retry = buildFlow({ lessonId: "L1", kinds: ["QUIZ"] as never, replaceAllChecks: false }, "sequential");
+    const retry = buildFlow({ lessonId: "L1", kinds: ["QUIZ"] as never, replaceAllChecks: false, mode: "sequential" });
     expect(retry.children.map((c) => [c.name, c.opts.jobId, c.children])).toEqual([["generate.QUIZ", "L1__QUIZ", undefined]]);
   });
 
-  it("GENERATION_MODE picks the flow shape (default sequential)", () => {
-    const keep = process.env.GENERATION_MODE;
-    delete process.env.GENERATION_MODE;
-    expect(generationMode()).toBe("sequential");
-    expect(buildFlow(job).children).toHaveLength(1);
+  it("the job's mode picks the flow shape, not the environment", () => {
     process.env.GENERATION_MODE = "parallel";
-    expect(generationMode()).toBe("parallel");
-    expect(buildFlow(job).children).toHaveLength(2);
-    process.env.GENERATION_MODE = "nonsense";
-    expect(generationMode()).toBe("sequential");
+    expect(buildFlow(job).children).toHaveLength(1);
+    expect(buildFlow({ ...job, mode: "parallel" }).children).toHaveLength(2);
+    delete process.env.GENERATION_MODE;
     expect(orderKinds(["GAME", "SLIDES", "SLIDES", "QUIZ"] as never)).toEqual(["SLIDES", "QUIZ", "GAME"]);
-    if (keep === undefined) delete process.env.GENERATION_MODE;
-    else process.env.GENERATION_MODE = keep;
+  });
+
+  it("generation mode by plan and env: FREE follows GENERATION_MODE, PRO is parallel, GENERATION_FORCE wins", () => {
+    const env = (e: Record<string, string>) => e as unknown as NodeJS.ProcessEnv;
+    expect(generationMode(env({}))).toBe("sequential");
+    expect(generationMode(env({ GENERATION_MODE: "nonsense" }))).toBe("sequential");
+    expect(resolveGenerationMode("FREE", env({}))).toBe("sequential");
+    expect(resolveGenerationMode(undefined, env({}))).toBe("sequential");
+    expect(resolveGenerationMode("FREE", env({ GENERATION_MODE: "parallel" }))).toBe("parallel");
+    expect(resolveGenerationMode("PRO", env({}))).toBe("parallel");
+    expect(resolveGenerationMode("PRO", env({ GENERATION_MODE: "sequential" }))).toBe("parallel");
+    expect(resolveGenerationMode("PRO", env({ GENERATION_FORCE: "sequential" }))).toBe("sequential");
+    expect(resolveGenerationMode("FREE", env({ GENERATION_FORCE: "parallel" }))).toBe("parallel");
+    expect(resolveGenerationMode("PRO", env({ GENERATION_FORCE: "bogus" }))).toBe("parallel");
   });
 
   it("parallel: one parent finalize and one child generate.{kind} per resource, jobId lessonId__kind", () => {
-    const flow = buildFlow(job, "parallel");
+    const flow = buildFlow({ ...job, mode: "parallel" });
     expect(flow).toMatchObject({ name: "finalize", queueName: GENERATION_QUEUE, opts: { jobId: "L1__finalize" } });
     expect(flow.children.map((c) => [c.name, c.opts.jobId])).toEqual([
       ["generate.QUIZ", "L1__QUIZ"],
@@ -70,11 +77,11 @@ describe("BullMQ flow definition", () => {
   it("children retry 3 times with exponential 4 s backoff and never block the parent when they fail", () => {
     expect(CHILD_JOB_OPTS).toMatchObject({ attempts: JOB_ATTEMPTS, backoff: { type: "exponential", delay: BACKOFF_MS }, ignoreDependencyOnFailure: true });
     expect([JOB_ATTEMPTS, BACKOFF_MS]).toEqual([3, 4000]);
-    expect(buildFlow(job, "parallel").children[0].opts).toMatchObject(CHILD_JOB_OPTS);
+    expect(buildFlow({ ...job, mode: "parallel" }).children[0].opts).toMatchObject(CHILD_JOB_OPTS);
   });
 
   it("a single-resource retry gets its own parent id so it can run after the full flow", () => {
-    expect(buildFlow({ lessonId: "L1", kinds: ["QUIZ"] as never, replaceAllChecks: false }).opts.jobId).toBe("L1__finalize__retry__QUIZ");
+    expect(buildFlow({ lessonId: "L1", kinds: ["QUIZ"] as never, replaceAllChecks: false, mode: "sequential" }).opts.jobId).toBe("L1__finalize__retry__QUIZ");
   });
 
   it("the job timeout is 3 minutes and withTimeout rejects slow work", async () => {
@@ -104,7 +111,7 @@ describe("InlineJobQueue", () => {
     const q = new InlineJobQueue();
     const run = jest.fn(() => new Promise<void>((r) => setTimeout(r, 15)));
     q.registerGeneration({ run, generateKind: jest.fn(), finalize: jest.fn() });
-    const job = { lessonId: "L1", kinds: ["QUIZ"] as never, replaceAllChecks: true };
+    const job = { lessonId: "L1", kinds: ["QUIZ"] as never, replaceAllChecks: true, mode: "sequential" as const };
     expect(await q.enqueueGeneration(job)).toBe(true);
     expect(await q.enqueueGeneration(job)).toBe(false);
     await new Promise((r) => setTimeout(r, 40));

@@ -18,7 +18,7 @@ import {
 } from "../arena";
 
 const labels: ArenaLabels = { yes: "True", no: "False", odd: "Which one does not belong?", pair: "What goes with {x}?", fill: "Fill", tf: "T/F" };
-const pairs = ["Root", "Stem", "Leaf", "Flower", "Seed"].map((left, i) => ({ left, right: ["water", "support", "food", "pollen", "new plant"][i] }));
+const pairs = ["Root", "Stem", "Leaf", "Flower", "Seed"].map((left, i) => ({ left, emoji: null, right: ["water", "support", "food", "pollen", "new plant"][i] }));
 const content: GameContent = { ...gameContent, ...v10Content, pairs };
 const empty: GameContent = { ...content, statements: [], fillBlanks: [], oddOneOut: [], pairs: [] };
 const seed = "l1:arena:0";

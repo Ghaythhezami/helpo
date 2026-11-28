@@ -7,13 +7,13 @@ import { AiError } from "../ai/errors";
 import { generateWithRepair } from "../ai/generators";
 import { asLocale, initialTranslations, pickJson, writeCol } from "../common/i18n";
 import { badRequest } from "../common/problem";
-import { EventBus, JobQueue, generationMode, orderKinds, type GenerationJob } from "../jobs/job-queue";
+import { EventBus, JobQueue, generationMode, orderKinds, resolveGenerationMode, type GenerationJob, type GenerationMode } from "../jobs/job-queue";
 import { PrismaService } from "../prisma/prisma.service";
 import { lessonContext } from "./lesson-context";
 import { LessonViewService } from "./lesson-view.service";
 
 /** A GENERATING lesson older than this is considered abandoned. Sequential generation runs five jobs one after another. */
-const staleGenerationMs = () => LIMITS.jobTimeoutMs * (generationMode() === "sequential" ? 8 : 4);
+const staleGenerationMs = (mode: GenerationMode) => LIMITS.jobTimeoutMs * (mode === "sequential" ? 8 : 4);
 
 /** What one click generates; stored on the lesson (`generationOptions`). */
 export interface GenerationOptions {
@@ -48,7 +48,7 @@ export class GenerationService {
     @Inject(AI_PROVIDER) private readonly ai: AiProvider,
   ) {
     this.queue.registerGeneration({
-      run: (job) => this.run(job.lessonId, job.kinds, job.replaceAllChecks),
+      run: (job) => this.run(job.lessonId, job.kinds, job.replaceAllChecks, job.mode),
       generateKind: (lessonId, kind, opts) => this.generateKind(lessonId, kind, opts),
       finalize: (job) => this.finalize(job),
     });
@@ -70,8 +70,9 @@ export class GenerationService {
     const kinds = (options.resources?.length ? options.resources : lesson.requestedKinds.length ? lesson.requestedKinds : [...RESOURCE_KINDS]) as ResourceKind[];
     const cl = asLocale(lesson.contentLocale);
 
+    const mode = await this.modeFor(lesson.teacherId);
     // Atomic claim: only one caller flips the lesson to GENERATING (idempotent double click).
-    const stale = new Date(Date.now() - staleGenerationMs());
+    const stale = new Date(Date.now() - staleGenerationMs(mode));
     const claimed = await this.prisma.lesson.updateMany({
       where: { id: lesson.id, OR: [{ status: { not: "GENERATING" } }, { generationStartedAt: { lt: stale } }] },
       data: {
@@ -104,8 +105,14 @@ export class GenerationService {
     this.events.emit(`lesson:${lesson.id}`, "lesson.status", { lessonId: lesson.id, status: "GENERATING" });
     // Queue workers read the blueprint from the database, so it must exist before the jobs are queued.
     if (this.queue.driver === "bullmq") await this.ensureBlueprint(lessonContext(lesson, cl), lesson.id);
-    await this.queue.enqueueGeneration({ lessonId: lesson.id, kinds, replaceAllChecks: true });
+    await this.queue.enqueueGeneration({ lessonId: lesson.id, kinds, replaceAllChecks: true, mode });
     return true;
+  }
+
+  /** The generation mode for a teacher: their plan (FREE one by one, PRO in parallel) unless GENERATION_FORCE says otherwise. */
+  private async modeFor(teacherId: string): Promise<GenerationMode> {
+    const user = await this.prisma.user.findUnique({ where: { id: teacherId }, select: { plan: true } });
+    return resolveGenerationMode(user?.plan);
   }
 
   async retry(teacherId: string, lessonId: string, kind: ResourceKind, locale: Locale): Promise<LessonDetail> {
@@ -130,7 +137,7 @@ export class GenerationService {
         update: { status: "WAITING", contentEn: Prisma.DbNull, contentAr: Prisma.DbNull, error: null, progress: 0, version: 1 },
       }),
     ]);
-    await this.queue.enqueueGeneration({ lessonId: lesson.id, kinds: [kind], replaceAllChecks: false });
+    await this.queue.enqueueGeneration({ lessonId: lesson.id, kinds: [kind], replaceAllChecks: false, mode: await this.modeFor(lesson.teacherId) });
     return this.views.detail(teacherId, lessonId, locale);
   }
 
@@ -143,20 +150,20 @@ export class GenerationService {
   }
 
   /** Inline driver: the whole flow. Never throws: failures are recorded on the rows (and the lesson is marked FAILED). */
-  async run(lessonId: string, kinds: ResourceKind[], replaceAllChecks: boolean): Promise<void> {
+  async run(lessonId: string, kinds: ResourceKind[], replaceAllChecks: boolean, mode: GenerationMode = generationMode()): Promise<void> {
     try {
       const lesson = await this.prisma.lesson.findUnique({ where: { id: lessonId }, include: { classRoom: { select: { name: true, grade: true, band: true } } } });
       if (!lesson) return;
       const ctx = await this.ensureBlueprint(lessonContext(lesson, asLocale(lesson.contentLocale)), lessonId);
       const step = (k: ResourceKind) => this.queue.guard(`${lessonId}:${k}`, () => this.runKind(ctx, lessonId, k, { final: true }));
-      if (generationMode() === "parallel") {
+      if (mode === "parallel") {
         await Promise.all(kinds.map(step));
       } else {
         // sequential (default): SLIDES, WORKSHEET, QUIZ, CARDS, GAME, one at a time. runKind never throws for a
         // failed step (it records FAILED on the row), so a failure does not block the next resource.
         for (const k of orderKinds(kinds)) await step(k);
       }
-      await this.finalize({ lessonId, kinds, replaceAllChecks });
+      await this.finalize({ lessonId, kinds, replaceAllChecks, mode });
     } catch (e) {
       this.logger.error(`Generation crashed for lesson ${lessonId}: ${e instanceof Error ? e.message : String(e)}`);
       await this.prisma.lesson

@@ -71,6 +71,29 @@ describe("GenerationService.start", () => {
     expect(views.detail).toHaveBeenCalledWith("T1", "L1", "en");
   });
 
+  it("the job carries the teacher's plan mode: FREE one by one, PRO in parallel, GENERATION_FORCE overrides both", async () => {
+    const keep = process.env.GENERATION_FORCE;
+    const modeFor = async (plan: string | undefined) => {
+      const { db, queue, service } = setup();
+      db.lesson.findUnique.mockResolvedValue(lessonRow());
+      db.user.findUnique.mockResolvedValue(plan ? { plan } : null);
+      const enqueue = jest.spyOn(queue, "enqueueGeneration").mockResolvedValue(true);
+      await service.startInternal("L1");
+      expect(db.user.findUnique).toHaveBeenCalledWith({ where: { id: lessonRow().teacherId }, select: { plan: true } });
+      return (enqueue.mock.calls[0][0] as { mode: string }).mode;
+    };
+    delete process.env.GENERATION_FORCE;
+    expect(await modeFor("FREE")).toBe("sequential");
+    expect(await modeFor(undefined)).toBe("sequential");
+    expect(await modeFor("PRO")).toBe("parallel");
+    process.env.GENERATION_FORCE = "sequential";
+    expect(await modeFor("PRO")).toBe("sequential");
+    process.env.GENERATION_FORCE = "parallel";
+    expect(await modeFor("FREE")).toBe("parallel");
+    if (keep === undefined) delete process.env.GENERATION_FORCE;
+    else process.env.GENERATION_FORCE = keep;
+  });
+
   it("a double click starts nothing twice: the second claim fails and no jobs are created", async () => {
     const { db, views, queue, service } = setup();
     views.findOwned.mockResolvedValue(lessonRow());

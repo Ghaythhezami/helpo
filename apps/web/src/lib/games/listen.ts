@@ -4,6 +4,8 @@ import type { GameResult } from "./result";
 export interface PairContent {
   left: string;
   right: string;
+  /** Picture for the reveal game; older stored games have none. */
+  emoji?: string | null;
 }
 
 /** Quick-game levels: Explorer is easy, Navigator normal, Studio hard. */
@@ -31,7 +33,12 @@ export function optionCount(level: QuickLevel): number {
 
 /** Keeps pairs with both sides filled in. */
 export function cleanPairs(pairs: PairContent[] | undefined): PairContent[] {
-  return (pairs ?? []).map((p) => ({ left: p.left.trim(), right: p.right.trim() })).filter((p) => p.left && p.right);
+  return (pairs ?? [])
+    .map((p) => {
+      const emoji = p.emoji?.trim();
+      return emoji ? { left: p.left.trim(), right: p.right.trim(), emoji } : { left: p.left.trim(), right: p.right.trim() };
+    })
+    .filter((p) => p.left && p.right);
 }
 
 /** Picks up to `count - 1` distractors from `pool` (never `answer`, no duplicates) and returns them with the answer, seeded-shuffled. */

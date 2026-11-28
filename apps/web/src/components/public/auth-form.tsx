@@ -79,7 +79,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         // Always our own, translated sentence: the server's text is English-only and says too much about which part was wrong.
         if (res.error) throw new Error(t("auth.error.login"));
       }
-      router.replace(safeNext(params.get("next")));
+      router.replace(signup ? "/app/welcome" : safeNext(params.get("next")));
       router.refresh();
     } catch (cause) {
       setError(errorMessage(cause));

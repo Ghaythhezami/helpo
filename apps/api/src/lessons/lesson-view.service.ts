@@ -2,8 +2,7 @@ import { Injectable } from "@nestjs/common";
 import type { Lesson, Prisma } from "@prisma/client";
 import { BlueprintSchema, isLocale, type LessonDetail, type LessonSummary, type Locale, type ResourceKind, type ResourceStatus, type Translations } from "@helpo/shared";
 import { notFound } from "../common/problem";
-import { lessonQuotaLimit } from "../common/quota";
-import { startOfMonth } from "../common/time";
+import { lessonQuota, type QuotaView } from "../common/quota";
 import { quizQuestionCount } from "../common/stats";
 import { asLocale, pickText, parseTranslations } from "../common/i18n";
 import { lessonTitle, objectivesOf, toCheckView, toResourceView } from "../common/views";
@@ -169,12 +168,8 @@ export class LessonViewService {
     };
   }
 
-  async quota(teacherId: string): Promise<{ used: number; limit: number }> {
-    const [used, user] = await Promise.all([
-      this.prisma.lesson.count({ where: { teacherId, createdAt: { gte: startOfMonth() } } }),
-      this.prisma.user.findUnique({ where: { id: teacherId }, select: { email: true } }),
-    ]);
-    return { used, limit: lessonQuotaLimit(user?.email) };
+  async quota(teacherId: string): Promise<QuotaView> {
+    return lessonQuota(this.prisma, teacherId);
   }
 
   /**

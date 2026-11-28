@@ -2,7 +2,7 @@ import { Logger, type OnModuleDestroy } from "@nestjs/common";
 import { FlowProducer, Queue, Worker, type Job } from "bullmq";
 import IORedis from "ioredis";
 import { LIMITS, type ResourceKind } from "@helpo/shared";
-import { InlineJobQueue, JobQueue, generationMode, orderKinds, type GenerationHandlers, type GenerationJob, type GenerationMode, type TimerHandler } from "./job-queue";
+import { InlineJobQueue, JobQueue, orderKinds, type GenerationHandlers, type GenerationJob, type GenerationMode, type TimerHandler } from "./job-queue";
 
 export const GENERATION_QUEUE = "nibras-generation";
 export const TIMER_QUEUE = "nibras-timers";
@@ -32,7 +32,7 @@ export const CHILD_JOB_OPTS = {
 /** The flow tree for one generation: parent `finalize`, children `generate.{kind}` with jobId `${lessonId}__${kind}` (BullMQ forbids ":" in custom ids). */
 type ChainNode = { name: string; queueName: string; data: { lessonId: string; kind: ResourceKind }; opts: Record<string, unknown>; children?: ChainNode[] };
 
-export function buildFlow(job: GenerationJob, mode: GenerationMode = generationMode()) {
+export function buildFlow(job: GenerationJob, mode: GenerationMode = job.mode) {
   const retry = !job.replaceAllChecks ? `__retry__${job.kinds.join("+")}` : "";
   const child = (kind: ResourceKind): ChainNode => ({
     name: `generate.${kind}`,

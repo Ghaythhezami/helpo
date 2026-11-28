@@ -27,6 +27,13 @@ export interface Me {
   locale: Locale;
   role: UserRole;
   school: { id: string; name: string; slug: string } | null;
+  plan: "FREE" | "PRO";
+  subjects: string[];
+  gradesTaught: number[];
+  classesTaught: number | null;
+  studentsTaught: number | null;
+  /** False until the teacher finishes or skips /app/welcome. */
+  onboarded: boolean;
 }
 
 /** TEACHER is the default. ADMIN also sees /admin (platform overview) and the queue board. */
@@ -62,6 +69,7 @@ export interface AdminOverview {
   recentLessons: { id: string; title: string; teacherName: string; status: string; createdAt: string }[];
   recentSessions: { id: string; type: string; joinCode: string; status: string; joined: number; createdAt: string }[];
   runtime: { queueDriver: string; realtime: string; aiMode: "claude" | "demo"; demoLogin: boolean };
+  teachers: { id: string; name: string; email: string; plan: "FREE" | "PRO" }[];
 }
 
 export interface ClassSummary {
@@ -160,7 +168,7 @@ export interface LessonDetail extends LessonSummary {
   detectedLanguage: string | null; // ISO code detected from the document
   tokenCount: number | null;
   approvedAt: string | null; // teacher approval before sharing
-  quota: { used: number; limit: number }; // monthly lesson quota
+  quota: { used: number; limit: number; plan: "FREE" | "PRO"; dailyUsed: number | null; dailyLimit: number | null }; // monthly lesson quota (+ the FREE plan daily limit)
   source: { fileName: string | null; type: string | null; pages: number | null; chars: number; detectedLocale: Locale | null; sha256: string | null } | null;
   contentLocale: Locale; // language the kit was generated in first
   curriculum: Curriculum;

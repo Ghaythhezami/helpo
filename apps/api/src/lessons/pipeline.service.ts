@@ -6,9 +6,8 @@ import { AI_PROVIDER, type AiProvider } from "../ai/ai.provider";
 import { asLocale, initialTranslations, writeCol } from "../common/i18n";
 import { shortTitle } from "../common/short-title";
 import { ProblemException, badRequest, notFound } from "../common/problem";
-import { lessonQuotaLimit } from "../common/quota";
+import { dailyLimitMessage, lessonQuota, type QuotaView } from "../common/quota";
 import { sharedCounterStore, type CounterStore } from "../common/rate-limit";
-import { startOfMonth } from "../common/time";
 import { DocumentsService, extensionOf, sha256Hex, type ExtractedSource } from "../documents/documents.service";
 import { JobQueue } from "../jobs/job-queue";
 import { PrismaService } from "../prisma/prisma.service";
@@ -88,13 +87,9 @@ export class PipelineService {
     @Inject(AI_PROVIDER) private readonly ai: AiProvider,
   ) {}
 
-  /** Lessons created this month versus the teacher's quota. */
-  async quota(teacherId: string, now = new Date()): Promise<{ used: number; limit: number }> {
-    const [used, user] = await Promise.all([
-      this.prisma.lesson.count({ where: { teacherId, createdAt: { gte: startOfMonth(now) } } }),
-      this.prisma.user.findUnique({ where: { id: teacherId }, select: { email: true } }),
-    ]);
-    return { used, limit: lessonQuotaLimit(user?.email) };
+  /** Lessons created this month (and, on the FREE plan, today) versus the teacher's limits. */
+  async quota(teacherId: string, now = new Date()): Promise<QuotaView> {
+    return lessonQuota(this.prisma, teacherId, now);
   }
 
   async create(teacherId: string, body: z.infer<typeof CreateLessonBody>, file?: UploadedFile): Promise<{ lessonId: string }> {
@@ -107,6 +102,9 @@ export class PipelineService {
     const quota = await this.quota(teacherId);
     if (quota.used >= quota.limit) {
       throw new ProblemException(429, "Monthly lesson limit reached", `You have created ${quota.used} of ${quota.limit} lessons this month.`, undefined, { type: "quota-exceeded", ...quota });
+    }
+    if (quota.dailyLimit !== null && (quota.dailyUsed ?? 0) >= quota.dailyLimit) {
+      throw new ProblemException(429, "Daily lesson limit reached", dailyLimitMessage(quota.dailyLimit), undefined, { type: "quota-exceeded", scope: "daily", ...quota });
     }
 
     let type: UploadType | null = null;

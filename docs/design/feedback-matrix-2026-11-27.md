@@ -27,8 +27,8 @@ Line numbers point into the transcript. Status: **Done** (live), **Partial** (wo
 | 18 | Integrate the good templates, possibly all (Ghayth, 924) | Done | All archive games integrated except image labelling (needs diagrams) |
 | 19 | Word games: fill the gap, sentence builder, letter bloom (Kenule, 1044-1056) | Done | Word tiles, Sentence builder, Letter bloom |
 | 20 | Sentence builder: hard mode is the best (1068-1080) | Done | Studio band plays Hard (all distractors plus a borrowed word); Normal for grades 6-8 |
-| 21 | Picture reveal (Kenule, 1134) | Partial | "Clue reveal" reveals text clues; no images, because the AI provides data only (item 34) |
-| 22 | A whole lesson as a game (Raed, 1098) | Partial | Solo arena chains the lesson's games; Live challenge runs up to 6 rounds |
+| 21 | Picture reveal (Kenule, 1134) | Done (28 Nov) | "Clue reveal" is a picture reveal: an emoji picture of the term under a 3x3 / 4x4 tile grid that uncovers step by step, with the text clues as a second channel; the AI supplies the emoji as data, no image generation |
+| 22 | A whole lesson as a game (Raed, 1098) | Done (28 Nov) | Lesson quest (`/play/quest/:lessonId`): a map of up to 4 game stops (thinking first) and a quiz finale, 100 points shared, stars per stop and a final recap; on every lesson card in Practice |
 | 23 | Improve the games using Kenule's work (Mohamed, 1779) | Done | Archive templates reused and upgraded (v10) |
 | 24 | Teacher picks which games to publish before the QR/link (Ghayth, 1149/1173) | Done | Share dialog: game selection; students get only those |
 | 25 | Students enter only their name (Ghayth, 333) | Done | Join with code or QR, then first name |
@@ -43,8 +43,8 @@ Line numbers point into the transcript. Status: **Done** (live), **Partial** (wo
 | 34 | AI supplies data only, not mechanics or design (Ghayth, 333) | Done | Claude returns JSON content; games and design are code |
 | 35 | Hosted model, not local (Ghayth, 333) | Done | Claude API |
 | 36 | Sequential async jobs, each with its own loading state (Ghayth/Raed, 1101-1104) | Done | One step at a time, per-resource progress over Socket.IO |
-| 37 | Parallel generation only for later paid plans (Raed/Ghayth, 1110-1119) | Decision | `GENERATION_MODE=sequential` default; `parallel` exists for later |
-| 38 | Free limits and pricing (Ghayth, 1125) | Partial | Monthly lesson quota per teacher; no paid plans yet |
+| 37 | Free one by one, paid plans in parallel (Raed/Ghayth, 1110-1119) | Done (28 Nov) | Plans: Free generates the five resources one by one, Pro all at once (faster); admins switch a teacher's plan; the demo teacher is Pro |
+| 38 | Free limits, Lovable-style daily limits (Ghayth, 1125) | Done (28 Nov) | Free: 5 kits per day plus the monthly quota, shown on the making screen; Pro: 300 a month. Prices and payment are a business step, not built |
 | 39 | Full-screen loading that blocks other actions (Ghayth, 1866-1884) | Done | Generation focus mode: the rest of the app is inert until the kit opens |
 | 40 | Exactly five steps: slides, worksheet, quiz, cards, games (Ghayth, 1965-1971) | Done | 7 Claude calls per kit: analysis, 5 generators, review |
 | 41 | Is there a request per slide? (Mohamed/Ghayth, 1980-1995) | Done | No: one call writes all slides |
@@ -57,7 +57,7 @@ Line numbers point into the transcript. Status: **Done** (live), **Partial** (wo
 | 48 | Everything exportable (Ghayth, 1650-1656) | Done | Download menu: PPTX/PDF slides, PDF worksheet and quiz, cards PDF, summary card print-to-PDF |
 | 49 | **Summary card: one simple card about the lesson** (Ghayth, 339, 1785-1787) | Done (28 Nov) | Cards tab opens on a one-page Summary card (big idea, key ideas, words, steps, watch out, "I can"), built from the kit with no extra AI call, prints on one A4 page; the flash-card deck stays as a second view |
 | 50 | Rebuild from scratch, keep the design (Mohamed, 1722/1806) | Done | This app |
-| 51 | Onboarding: school and number of teachers taught (Ghayth, 1500/1665) | Partial | Kenule's task; sign-up asks the school today |
+| 51 | Onboarding: school and how much they teach (Ghayth, 1500/1665) | Done (28 Nov) | After sign-up, one screen asks subjects, grades taught, number of classes and students (skippable), then Create |
 | 52 | No separate onboarding prototype (Ghayth, 1494-1500) | Done | Uses the mock-up |
 | 53 | Platform for teachers; students only play (Raed, 1185-1188) | Done | Student UI is join, then play |
 | 54 | Work split (Ghayth, 1644-1656) | Decision | Team process |

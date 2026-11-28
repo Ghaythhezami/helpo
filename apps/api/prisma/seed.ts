@@ -67,26 +67,26 @@ function savedPassword(): string | null {
  * the stored credential is reset to it on every run; without it a random password is generated for the teacher and
  * kept only in the gitignored .local/demo-account.txt.
  */
-async function ensureAccount(email: string, name: string, role: "TEACHER" | "ADMIN", schoolId: string): Promise<string> {
+async function ensureAccount(email: string, name: string, role: "TEACHER" | "ADMIN", schoolId: string, plan: "FREE" | "PRO" = "FREE"): Promise<string> {
   const hosted = process.env.DEMO_PASSWORD?.trim() || null;
   const auth = await createAuth(prisma);
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing && hosted) {
     const ctx = await auth.$context;
     await prisma.account.updateMany({ where: { userId: existing.id, providerId: "credential" }, data: { password: await ctx.password.hash(hosted) } });
-    await prisma.user.update({ where: { id: existing.id }, data: { schoolId, role, name } });
+    await prisma.user.update({ where: { id: existing.id }, data: { schoolId, role, name, plan, onboardedAt: new Date() } });
     return existing.id;
   }
   // locally the admin has no known password (set DEMO_PASSWORD to log in as admin): keep an existing one untouched
   const local = role === "TEACHER" ? savedPassword() : "admin-keep";
   if (existing && local) {
-    await prisma.user.update({ where: { id: existing.id }, data: { schoolId, role, name } });
+    await prisma.user.update({ where: { id: existing.id }, data: { schoolId, role, name, plan, onboardedAt: new Date() } });
     return existing.id;
   }
   if (existing) await prisma.user.delete({ where: { id: existing.id } }); // password unknown: recreate cleanly
   const password = hosted || randomBytes(12).toString("base64url");
   const res = await auth.api.signUpEmail({ body: { name, email, password } });
-  await prisma.user.update({ where: { id: res.user.id }, data: { schoolId, locale: "en", role } });
+  await prisma.user.update({ where: { id: res.user.id }, data: { schoolId, locale: "en", role, plan, onboardedAt: new Date() } });
   if (hosted || role !== "TEACHER") return res.user.id; // hosted seeds write nothing to disk
   mkdirSync(path.dirname(ACCOUNT_FILE), { recursive: true });
   writeFileSync(ACCOUNT_FILE, `Nibras demo teacher\nEmail: ${email}\nPassword: ${password}\n`);
@@ -356,7 +356,7 @@ async function ensureOpenActivities(classId: string, lessonId: string) {
 
 async function main() {
   const school = await prisma.school.upsert({ where: { slug: "riverside" }, create: { name: "Riverside Middle School", slug: "riverside" }, update: { name: "Riverside Middle School" } });
-  const teacherId = await ensureAccount("demo@helpo.test", "Alex Green", "TEACHER", school.id);
+  const teacherId = await ensureAccount("demo@helpo.test", "Alex Green", "TEACHER", school.id, "PRO");
   await ensureAccount("admin@helpo.test", "Nibras Admin", "ADMIN", school.id);
 
   for (const c of CLASSES) {

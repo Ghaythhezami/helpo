@@ -1,0 +1,10 @@
+{
+  "making.plan.free": "الباقة المجانية · تُنشأ المواد واحدة تلو الأخرى · {n} من {limit} اليوم",
+  "making.plan.pro": "باقة برو · المواد الخمس معًا",
+  "admin.teachers": "المعلمون والباقات",
+  "admin.plan.free": "مجانية",
+  "admin.plan.pro": "برو",
+  "admin.plan.makePro": "ترقية إلى برو",
+  "admin.plan.makeFree": "تحويل إلى المجانية",
+  "admin.plan.failed": "تعذّر تغيير الباقة. حاول مرة أخرى."
+}
