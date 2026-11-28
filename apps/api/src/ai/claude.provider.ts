@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z, type ZodType } from "zod";
@@ -42,10 +43,16 @@ import { CheckTextsSchema, LessonMetaSchema } from "./translate-schemas";
 export const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
 /** Maps the SDK's typed error chain to friendly problem details. */
+const sdkLogger = new Logger("ClaudeAiProvider");
+
 export function mapSdkError(error: unknown): AiError {
   if (error instanceof AiError) return error;
   if (error instanceof Anthropic.RateLimitError) return new AiRateLimitError();
-  if (error instanceof Anthropic.BadRequestError) return new AiBadRequestError();
+  if (error instanceof Anthropic.BadRequestError) {
+    // The API's own reason (e.g. a schema it cannot compile) is the only way to diagnose a 400: log it, no secrets in it.
+    sdkLogger.warn(`Claude rejected the request (400): ${String(error.message).slice(0, 500)}`);
+    return new AiBadRequestError();
+  }
   if (error instanceof Anthropic.APIError) {
     const status = typeof error.status === "number" ? error.status : 0;
     if (status === 401 || status === 403) return new AiUnavailableError("The AI service rejected Nibras's credentials. Ask your administrator to check the API key.");
