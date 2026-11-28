@@ -576,7 +576,7 @@ export function QuizBloomGame(props: GameProps) {
   useEffect(() => {
     if (state.phase !== "grading") return;
     let live = true;
-    (async () => {
+    void (async () => {
       try {
         if (!gradeQuiz) throw new Error("no grader");
         const reviews = await gradeQuiz(bloomAnswers(state));

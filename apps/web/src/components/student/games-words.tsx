@@ -276,6 +276,25 @@ export function SentenceBuilderGame({ content, seed, explorer, sound, onFinish, 
   }, [state.done, state.finished, state.index]);
 
   const item = state.items[state.index];
+  // Backspace / Escape take the last word back. Listened on the board itself (it is not an interactive element).
+  const onKey = useRef<(e: KeyboardEvent) => void>(() => undefined);
+  useEffect(() => {
+    onKey.current = (e) => {
+      if ((e.key === "Backspace" || e.key === "Escape") && !state.done && state.placed.length > 0) {
+        e.preventDefault();
+        const id = state.placed[state.placed.length - 1];
+        dispatch({ type: "undo" });
+        queueFocus((root) => root.querySelector<HTMLElement>(`button[data-tile="${id}"]`));
+      }
+    };
+  });
+  useEffect(() => {
+    const board = boardRef.current;
+    if (!board) return;
+    const listener = (e: KeyboardEvent) => onKey.current(e);
+    board.addEventListener("keydown", listener);
+    return () => board.removeEventListener("keydown", listener);
+  }, [boardRef]);
   if (!item) return noItems(t);
   const dir = textDir(item.words.join(" "));
   const textOf = (id: number) => item.tiles.find((x) => x.id === id)?.text ?? "";
@@ -293,19 +312,11 @@ export function SentenceBuilderGame({ content, seed, explorer, sound, onFinish, 
     dispatch({ type: "take", slot });
     queueFocus((root) => root.querySelector<HTMLElement>(`button[data-tile="${id}"]`));
   };
-  const onKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if ((e.key === "Backspace" || e.key === "Escape") && !state.done && state.placed.length > 0) {
-      e.preventDefault();
-      const id = state.placed[state.placed.length - 1];
-      dispatch({ type: "undo" });
-      queueFocus((root) => root.querySelector<HTMLElement>(`button[data-tile="${id}"]`));
-    }
-  };
 
   return (
     <>
       <WordsBar label={t("gw.progress", { n: state.index + 1, total: state.items.length })} done={state.index + (state.done ? 1 : 0)} total={state.items.length} result={result} xp={state.xp} combo={state.combo} explorer={explorer} />
-      <div ref={boardRef} className="board gw" onKeyDown={onKey}>
+      <div ref={boardRef} className="board gw">
         <div className="gw-stage">
           <XpPop xp={state.gain} id={solved} />
           <Burst id={solved} />
