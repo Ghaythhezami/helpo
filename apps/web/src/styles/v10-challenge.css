@@ -106,6 +106,7 @@
 .ch-you { font-style: normal; color: var(--ch-violet); font-weight: 700; }
 .ch-check { flex: none; display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%; background: rgba(61, 214, 140, 0.18); color: #7be3b3; }
 .ch-check .ic { width: 0.95em; height: 0.95em; }
+.ch-time { flex: none; padding: 0.1em 0.55em; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: var(--ch-muted); font-size: 0.65em; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ch-pts { flex: none; display: inline-flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; color: var(--ch-gold); }
 .ch-num { font-size: 1.1em; font-weight: 900; }
 .ch-pts-u { font-size: 0.55em; font-weight: 700; color: var(--ch-muted); }

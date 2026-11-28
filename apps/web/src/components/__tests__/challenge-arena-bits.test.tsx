@@ -14,7 +14,7 @@ const animateMock = jest.fn();
 jest.mock("@/lib/motion", () => ({ ...jest.requireActual("@/lib/motion"), IS_TEST: false }));
 jest.mock("motion/react", () => ({ ...jest.requireActual("@/test/motion"), animate: (...args: unknown[]) => animateMock(...args) }));
 
-const entry = (id: string, points: number, over: Partial<ChallengeEntry> = {}): ChallengeEntry => ({ id, name: id.toUpperCase(), emoji: null, points, roundsDone: 0, finishedCurrentRound: false, ...over });
+const entry = (id: string, points: number, over: Partial<ChallengeEntry> = {}): ChallengeEntry => ({ id, name: id.toUpperCase(), emoji: null, points, roundsDone: 0, finishedCurrentRound: false, lastTimeSec: null, ...over });
 const motion = (on: boolean) => ((globalThis as { __reduceMotion?: boolean }).__reduceMotion = !on);
 beforeEach(() => animateMock.mockReset().mockImplementation(() => ({ stop: jest.fn() })));
 afterEach(() => {

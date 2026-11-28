@@ -15,7 +15,7 @@ jest.mock("next/navigation", () => ({
 jest.mock("qrcode", () => ({ __esModule: true, default: { toString: jest.fn(async (link: string) => `<svg viewBox="0 0 1 1" data-link="${link}"></svg>`) } }));
 jest.setTimeout(30000);
 
-const entry = (id: string, points: number, over: Partial<ChallengeEntry> = {}): ChallengeEntry => ({ id, name: id.toUpperCase(), emoji: null, points, roundsDone: 0, finishedCurrentRound: false, ...over });
+const entry = (id: string, points: number, over: Partial<ChallengeEntry> = {}): ChallengeEntry => ({ id, name: id.toUpperCase(), emoji: null, points, roundsDone: 0, finishedCurrentRound: false, lastTimeSec: null, ...over });
 const view = (over: Partial<ChallengeView> & { lessonId?: string } = {}): ChallengeView & { lessonId?: string } => ({
   sessionId: "s1",
   lessonId: "l1",
@@ -194,6 +194,16 @@ describe("a round", () => {
     await waitFor(() => expect(names()).toEqual(["DEE", "ANN", "BOB", "CY"]));
     expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent(MEDALS[0]);
     expect(screen.getByText("3 of 4 done")).toBeInTheDocument();
+  });
+
+  it("shows each finished entry's completion time as an m:ss pill with an accessible label", async () => {
+    server(round({ leaderboard: [entry("ann", 40, { finishedCurrentRound: true, lastTimeSec: 42 }), entry("bob", 30)], joined: 2 }));
+    mount();
+    const list = await screen.findByRole("list", { name: "Leaderboard" });
+    const rows = within(list).getAllByRole("listitem");
+    const pill = within(rows[0]).getByLabelText("finished in 42 seconds");
+    expect(pill).toHaveTextContent("0:42");
+    expect(within(rows[1]).queryByLabelText(/finished in/)).toBeNull();
   });
 
   it("TEAMS rounds show team totals and DUEL rounds show head-to-head bars", async () => {

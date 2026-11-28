@@ -49,6 +49,18 @@ const apiError = (Cls: typeof Anthropic.RateLimitError | typeof Anthropic.BadReq
   Object.assign(Object.create(Cls.prototype), { status, message: "boom" }) as Error;
 
 describe("ClaudeAiProvider structured calls", () => {
+  it("analysis of a prompt-only lesson uses the faster model (no document to ground); a document keeps the stronger one", async () => {
+    const bp = await new DemoAiProvider().analyze(ctx);
+    const promptOnly = { ...ctx, sourceText: "Grade 8 science lesson on renewable energy", prompt: "Grade 8 science lesson on renewable energy" };
+    const fast = setup({ parsed_output: bp });
+    await fast.provider.analyze(promptOnly);
+    expect(fast.payload().model).toBe(GEN);
+    expect(fast.payload().output_config.effort).toBe("medium");
+    const doc = setup({ parsed_output: bp });
+    await doc.provider.analyze(ctx);
+    expect(doc.payload().model).toBe(ANALYSIS);
+  });
+
   it("analysis: sends the cached document block, the analysis model, medium effort, a structured format and refusal fallbacks", async () => {
     const bp = await new DemoAiProvider().analyze(ctx);
     const { provider, payload } = setup({ parsed_output: bp });

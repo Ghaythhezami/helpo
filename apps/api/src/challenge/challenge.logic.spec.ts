@@ -142,7 +142,7 @@ describe("leaderboards", () => {
   it("individual entries are sorted by points then name and carry no emoji", () => {
     const e = individualEntries([...members, m("Aya F.", { points: 40 })]);
     expect(e.map((x) => x.name)).toEqual(["Hana E.", "Omar B.", "Aya F.", "Sara A.", "Lina C.", "Yusuf D."]);
-    expect(e[0]).toEqual({ id: "Hana E.", name: "Hana E.", emoji: null, points: 65, roundsDone: 2, finishedCurrentRound: true });
+    expect(e[0]).toEqual({ id: "Hana E.", name: "Hana E.", emoji: null, points: 65, roundsDone: 2, finishedCurrentRound: true, lastTimeSec: null });
   });
 
   it("teams add their members' points up, name themselves and finish a round only when everyone has", () => {

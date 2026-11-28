@@ -1,14 +1,16 @@
 "use client";
-import { useEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { migrateSlides, type CheckView, type GameContent, type QuizContent, type ResourceView, type SlidesContent, type WorksheetContent } from "@helpo/shared";
+import { GAME_KINDS, GAME_TEMPLATES, migrateSlides, type CheckView, type GameContent, type GameKind, type LessonDetail, type QuizContent, type ResourceView, type SlidesContent, type WorksheetContent } from "@helpo/shared";
+import Link from "next/link";
 import { useReducedMotion } from "motion/react";
-import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, Maximize2, Sparkles, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, Maximize2, Play, Sparkles, X } from "lucide-react";
 import { toLines, updateQuestion } from "@/lib/content-edit";
 import { IS_TEST } from "@/lib/motion";
 import { initEquation } from "@/lib/games/equation";
-import { initMatch, matchMessageText, matchReducer } from "@/lib/games/match";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, type MessageKey } from "@/lib/i18n";
+import { bloomFromQuiz, playableFor, spellWordsFromPairs } from "@/lib/practice";
+import { GAME_ICONS, gameName } from "@/components/student/practice-hub";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/pill";
 
@@ -403,7 +405,13 @@ export function WorksheetPreview({ resource, checks, onOpenCheck }: { resource: 
                   <span className="l">{number}</span>
                   <span style={{ flex: 1 }}>
                     <Flag checks={checks} itemRef={ref} onOpen={onOpenCheck}>{item.prompt}</Flag>
-                    {item.options && item.options.length > 0 && <span className="small muted"> ({item.options.join(" · ")})</span>}
+                    {item.options && item.options.length > 0 && (
+                      <ol className="wsopts" type="A">
+                        {item.options.map((o, k) => (
+                          <li key={k}><span className="wsl" aria-hidden="true">{String.fromCodePoint(65 + k)}</span>{o}</li>
+                        ))}
+                      </ol>
+                    )}
                     {key && <span className="keyline small" style={{ display: "block", marginTop: 4 }}><b>{t("preview.answer")}</b> {item.answer}</span>}
                   </span>
                   <span className="muted small">{t("preview.pts", { n: item.points })}</span>
@@ -492,51 +500,76 @@ export function QuizPreview({ resource, checks, onSave, onOpenCheck, lessonTitle
 
 /* ----------------------------------- game ----------------------------------- */
 
-export function GamePreview({ resource }: { resource: ResourceView }) {
-  const { t } = useI18n();
+const THINKING: ReadonlySet<GameKind> = new Set(["SORT", "EQUATION", "ODD_ONE_OUT", "FILL_BLANK", "SENTENCE_BUILDER", "STORY_TRAIL", "QUIZ_BLOOM"]);
+
+/** How many items one round of `kind` has in this kit (what the card shows; the student round uses the same data). */
+export function gameItemCount(kind: GameKind, content: GameContent, quiz: QuizContent | null): number {
+  if (kind === "QUIZ_BLOOM") return quiz ? bloomFromQuiz(quiz).length : 0;
+  if (kind === "STORY_TRAIL") return (content.story ?? []).filter((p) => p.question).length;
+  if (kind === "LETTERS") return (content.spellWords?.length ? content.spellWords : spellWordsFromPairs(content.pairs)).length;
+  const field = GAME_TEMPLATES[kind].uses[0];
+  return ((content as unknown as Record<string, unknown[] | undefined>)[field] ?? []).length;
+}
+
+/**
+ * Teacher Game tab: a gallery of every template this kit can play (thinking games first), each with what it trains,
+ * its size and a "Try it" that opens it exactly as students see it. The raw game data stays one click away.
+ */
+export function GamePreview({ resource, lesson }: { resource: ResourceView; lesson?: Pick<LessonDetail, "id" | "band" | "resources"> }) {
+  const { t, locale } = useI18n();
   const content = resource.content as GameContent;
-  const pairs = useMemo(() => content.pairs.slice(0, 4), [content.pairs]);
-  const [state, dispatch] = useReducer(matchReducer, pairs, (p) => initMatch(p, resource.id));
-  const order = state.rightOrder[0] ?? [];
+  const quizRes = lesson?.resources.find((r) => r.kind === "QUIZ" && r.status === "READY");
+  const quiz = (quizRes?.content as QuizContent | undefined) ?? null;
+  const playable = useMemo(() => playableFor(content, quiz, lesson?.band), [content, quiz, lesson?.band]);
+  const missing = GAME_KINDS.filter((k) => !playable.includes(k) && (!lesson?.band || GAME_TEMPLATES[k].bands.includes(lesson.band)));
   const eq = useMemo(() => initEquation(content.equationTiles), [content.equationTiles]);
   const odd = content.oddOneOut?.find((r) => r.items.length === 4);
 
   return (
-    <div className="doc" data-resource-id={resource.id}>
+    <div className="doc gmg" data-resource-id={resource.id}>
       <h3>{content.title}</h3>
-      <p>{content.instructions}</p>
-      <div className="dm"><span>{t("preview.game.meta", { n: content.pairs.length })}</span><span>{t("preview.game.try")}</span></div>
-      {content.sortItems.length > 0 && <p className="small"><b>{t("preview.game.sort")}</b> {content.sortBaskets.yes} / {content.sortBaskets.no}: {content.sortItems.map((s) => s.label).join(", ")}</p>}
-      {content.equationTiles.length > 0 && <p className="small"><b>{t("preview.game.equation")}</b> <bdi dir="ltr">{eq.model.parts.map((p) => (p.kind === "op" ? p.text : eq.model.terms[p.slot])).join(" ")}</bdi></p>}
-      {odd && (
-        <div className="small" role="group" aria-label={t("preview.game.odd")}>
-          <b>{t("preview.game.odd")}</b>{" "}
-          {odd.items.map((item, i) => (
-            <span key={i} style={{ marginInlineEnd: 10, fontWeight: i === odd.oddIndex ? 800 : 500 }}>
-              {i === odd.oddIndex && <Check className="ic" aria-hidden="true" />}
-              {item}
-              {i === odd.oddIndex && <> ({t("preview.game.oddMark")})</>}
-            </span>
-          ))}
-          <span className="muted">{odd.explanation}</span>
-        </div>
-      )}
-      {pairs.length > 0 && (
-        <div className="mg">
-          <div style={{ display: "grid", gap: 12 }} role="group" aria-label={t("preview.game.left")}>
-            {state.rounds[0]?.map((i) => (
-              <button key={i} type="button" className={state.matched.includes(i) ? "done" : state.selected === i ? "sel" : ""} aria-pressed={state.selected === i} disabled={state.matched.includes(i)} onClick={() => dispatch({ type: "selectLeft", index: i })}>{pairs[i].left}</button>
-            ))}
-          </div>
-          <div style={{ display: "grid", gap: 12 }} role="group" aria-label={t("preview.game.right")}>
-            {order.map((i) => (
-              <button key={i} type="button" className={state.matched.includes(i) ? "done" : ""} disabled={state.matched.includes(i)} onClick={() => dispatch({ type: "selectRight", index: i })}>{pairs[i].right}</button>
-            ))}
-          </div>
-        </div>
-      )}
-      <p role="status" aria-live="polite" className="muted">{matchMessageText(state.message)}</p>
-      {content.statements?.length > 0 && <p className="small"><b>{t("preview.game.statements")}</b> {t("preview.game.statementsN", { n: content.statements.length })}</p>}
+      <p className="gmg-lead">{content.instructions}</p>
+      <div className="dm">
+        <span>{playable.length === 1 ? t("games.gallery.ready.one" as MessageKey) : t("games.gallery.ready" as MessageKey, { n: playable.length })}</span>
+        <span>{t("games.gallery.hint" as MessageKey)}</span>
+      </div>
+      <ul className="gmg-grid">
+        {playable.map((kind) => {
+          const Icon = GAME_ICONS[kind];
+          const name = gameName(kind, locale, t);
+          return (
+            <li key={kind} className={`gmg-card ${THINKING.has(kind) ? "think" : ""}`}>
+              <span className="gmg-ic" aria-hidden="true"><Icon className="ic" /></span>
+              <b className="gmg-name">{name}</b>
+              <span className="gmg-desc">{t(`games.desc.${kind}` as MessageKey)}</span>
+              <span className="gmg-tags">
+                <span className="gmg-tag">{t("games.gallery.items" as MessageKey, { n: gameItemCount(kind, content, quiz) })}</span>
+                {THINKING.has(kind) && <span className="gmg-tag think">{t("games.gallery.thinking" as MessageKey)}</span>}
+                {GAME_TEMPLATES[kind].timed && lesson?.band !== "EXPLORER" && <span className="gmg-tag">{t("games.gallery.timed" as MessageKey)}</span>}
+              </span>
+              {lesson ? (
+                <Link className="btn sm sec gmg-try" href={`/app/lessons/${lesson.id}/preview?game=${kind}`} aria-label={t("games.gallery.tryLabel" as MessageKey, { game: name })}>
+                  <Play className="ic" aria-hidden="true" />
+                  {t("games.gallery.try" as MessageKey)}
+                </Link>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      {missing.length > 0 && <p className="small muted">{t("games.gallery.unavailable" as MessageKey, { list: missing.map((k) => gameName(k, locale, t)).join(", ") })}</p>}
+      <details className="gmg-data">
+        <summary>{t("games.gallery.data" as MessageKey)}</summary>
+        {content.sortItems.length > 0 && <p className="small"><b>{t("preview.game.sort")}</b> {content.sortBaskets.yes} / {content.sortBaskets.no}: {content.sortItems.map((s) => s.label).join(", ")}</p>}
+        {content.equationTiles.length > 0 && <p className="small"><b>{t("preview.game.equation")}</b> <bdi dir="ltr">{eq.model.parts.map((p) => (p.kind === "op" ? p.text : eq.model.terms[p.slot])).join(" ")}</bdi></p>}
+        {odd && (
+          <p className="small">
+            <b>{t("preview.game.odd")}</b> {odd.items.map((item, i) => (i === odd.oddIndex ? `[${item}]` : item)).join(" · ")} <span className="muted">{odd.explanation}</span>
+          </p>
+        )}
+        {content.pairs.length > 0 && <p className="small"><b>{t("game.match.left")}</b> {content.pairs.map((p) => `${p.left} = ${p.right}`).join(" · ")}</p>}
+        {content.statements?.length > 0 && <p className="small"><b>{t("preview.game.statements")}</b> {t("preview.game.statementsN", { n: content.statements.length })}</p>}
+      </details>
     </div>
   );
 }

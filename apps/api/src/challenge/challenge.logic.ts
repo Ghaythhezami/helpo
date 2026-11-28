@@ -104,13 +104,21 @@ export interface Member {
   points: number;
   roundsDone: number;
   doneCurrent: boolean;
+  /** Seconds this member took on the current round; null when not finished. */
+  timeCurrent?: number | null;
 }
 
 const byPoints = (a: ChallengeEntry, b: ChallengeEntry) => b.points - a.points || a.name.localeCompare(b.name);
 
 /** One entry per student (INDIVIDUAL and DUEL), best first. Names are first name + initial only. */
 export function individualEntries(members: Member[]): ChallengeEntry[] {
-  return members.map((m) => ({ id: m.id, name: m.name, emoji: null, points: m.points, roundsDone: m.roundsDone, finishedCurrentRound: m.doneCurrent })).sort(byPoints);
+  return members.map((m) => ({ id: m.id, name: m.name, emoji: null, points: m.points, roundsDone: m.roundsDone, finishedCurrentRound: m.doneCurrent, lastTimeSec: m.doneCurrent ? (m.timeCurrent ?? null) : null })).sort(byPoints);
+}
+
+/** A team's time: its slowest member who has finished, or null when nobody has. */
+function teamTime(ms: Member[]): number | null {
+  const times = ms.filter((m) => m.doneCurrent && typeof m.timeCurrent === "number").map((m) => m.timeCurrent as number);
+  return times.length ? Math.max(...times) : null;
 }
 
 /** One entry per team that has members, with the members' points added up (TEAMS), best first. */
@@ -125,6 +133,7 @@ export function teamEntries(members: Member[], locale: Locale): ChallengeEntry[]
       points: ms.reduce((n, m) => n + m.points, 0),
       roundsDone: Math.max(...ms.map((m) => m.roundsDone)),
       finishedCurrentRound: ms.every((m) => m.doneCurrent),
+      lastTimeSec: teamTime(ms),
     }))
     .sort(byPoints);
 }

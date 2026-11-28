@@ -21,7 +21,7 @@ import {
 } from "../challenge";
 import { makeClient, mockFetch } from "@/test/utils";
 
-const entry = (id: string, points: number, over: Partial<ChallengeEntry> = {}): ChallengeEntry => ({ id, name: id, emoji: null, points, roundsDone: 0, finishedCurrentRound: false, ...over });
+const entry = (id: string, points: number, over: Partial<ChallengeEntry> = {}): ChallengeEntry => ({ id, name: id, emoji: null, points, roundsDone: 0, finishedCurrentRound: false, lastTimeSec: null, ...over });
 const makeView = (over: Partial<ChallengeView> = {}): ChallengeView => ({
   sessionId: "s1",
   lessonId: "l1",

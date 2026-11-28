@@ -39,7 +39,7 @@ function header(ctx: LessonContext): string[] {
   return [
     "## Lesson",
     `Title: ${ctx.title}`,
-    `Class grade: ${ctx.grade}`,
+    gradeLine(ctx),
     `Reading band: ${BAND_LABELS[ctx.band]} - ${BAND_GUIDANCE[ctx.band]}`,
     `Output language: ${ctx.language}. ${languageRule(ctx.locale)}`,
     `Duration: ${ctx.durationMin} minutes`,
@@ -97,6 +97,18 @@ export function documentBlock(ctx: LessonContext): string {
 export function isPromptOnly(ctx: LessonContext): boolean {
   const src = (ctx.sourceText ?? "").trim();
   return !src || src === (ctx.prompt ?? "").trim();
+}
+
+/**
+ * The grade the resources are written for. The analysis follows a grade the teacher's topic states ("Grade 8 science")
+ * over the class grade; the generators must then follow the same one, or a grade-8 request becomes grade-11 slides.
+ */
+export function gradeLine(ctx: Pick<LessonContext, "grade" | "blueprint">): string {
+  const stated = ctx.blueprint?.gradeLevel?.match(/\d{1,2}/)?.[0];
+  if (stated && Number(stated) !== ctx.grade) {
+    return `Lesson grade: ${ctx.blueprint?.gradeLevel} (the teacher's topic asks for it; the class is grade ${ctx.grade}). Write for the lesson grade.`;
+  }
+  return `Class grade: ${ctx.grade}`;
 }
 
 export const analyzeTask = (ctx?: LessonContext) =>

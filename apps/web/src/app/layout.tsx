@@ -19,6 +19,7 @@ import "@/styles/v10-games-quick.css";
 import "@/styles/v10-arena.css";
 import "@/styles/v10-challenge.css";
 import "@/styles/v10-challenge-play.css";
+import "@/styles/v11-ui.css";
 import { layoutMetadata } from "@/lib/meta";
 import { Providers } from "./providers";
 

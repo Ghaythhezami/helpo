@@ -116,6 +116,11 @@ export function LeaderboardList({ entries, mode, you, hideRank, max }: { entries
                 <span className="sr">{t("ca.finished.row")}</span>
               </span>
             ) : null}
+            {entry.lastTimeSec != null ? (
+              <span className="ch-time" aria-label={t("ca.time.label", { n: entry.lastTimeSec })}>
+                <bdi dir="ltr" aria-hidden="true">{formatClock(entry.lastTimeSec)}</bdi>
+              </span>
+            ) : null}
             <span className="ch-pts">
               <Points value={entry.points} />
               <span className="ch-pts-u">{t("ca.pts")}</span>

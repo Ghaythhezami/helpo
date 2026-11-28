@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useState } from "react";
 import type { GameContent, GameKind, LessonDetail, QuizContent } from "@helpo/shared";
@@ -40,7 +41,9 @@ function PreviewBody({ lesson }: { lesson: LessonDetail }) {
   const hasQuiz = Boolean(quiz && quiz.questions.length > 0);
   const kinds = previewGames(game, quiz);
   const modes: Mode[] = [...(hasQuiz ? (["QUIZ"] as const) : []), ...kinds];
-  const [picked, setPicked] = useState<Mode | null>(null);
+  // "Try it" on the Game tab opens the preview on that game (?game=SORT).
+  const asked = useSearchParams()?.get("game") ?? null;
+  const [picked, setPicked] = useState<Mode | null>(() => (asked && modes.includes(asked as Mode) ? (asked as Mode) : null));
   const mode = picked && modes.includes(picked) ? picked : (modes[0] ?? null);
   const [attempt, setAttempt] = useState(0);
   const [finished, setFinished] = useState<{ total: number; firstTryCorrect: number } | null>(null);

@@ -85,17 +85,21 @@ export class ChallengeService implements OnModuleInit {
     const rows = await this.prisma.participant.findMany({
       where: { sessionId: session.id },
       orderBy: { joinedAt: "asc" },
-      select: { id: true, displayName: true, team: true, points: true, studentId: true, roundResults: { select: { round: true } } },
+      select: { id: true, displayName: true, team: true, points: true, studentId: true, roundResults: { select: { round: true, secondsLeft: true } } },
     });
-    return rows.map((p) => ({
-      id: p.id,
-      studentId: p.studentId,
-      name: p.displayName,
-      team: p.team,
-      points: p.points,
-      roundsDone: p.roundResults.length,
-      doneCurrent: p.roundResults.some((r) => r.round === session.currentRound),
-    }));
+    return rows.map((p) => {
+      const cur = p.roundResults.find((r) => r.round === session.currentRound);
+      return {
+        id: p.id,
+        studentId: p.studentId,
+        name: p.displayName,
+        team: p.team,
+        points: p.points,
+        roundsDone: p.roundResults.length,
+        doneCurrent: cur !== undefined,
+        timeCurrent: cur ? Math.max(0, session.roundSeconds - cur.secondsLeft) : null,
+      };
+    });
   }
 
   /** The challenge as the room sees it: the leaderboard and the clock, never an answer. `you` is added for a student. */

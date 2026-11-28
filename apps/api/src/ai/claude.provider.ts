@@ -26,6 +26,7 @@ import {
   changeTask,
   chunkTask,
   documentBlock,
+  isPromptOnly,
   lessonSourceBlock,
   reduceTask,
   REFINE_TASK,
@@ -74,6 +75,11 @@ export class ClaudeAiProvider implements AiProvider {
   readonly analysisModel = process.env.CLAUDE_ANALYSIS_MODEL || process.env.CLAUDE_MODEL || "claude-opus-5-5";
   /** The five generators use the cheaper model. */
   readonly genModel = process.env.CLAUDE_GEN_MODEL || "claude-sonnet-5-5";
+  /**
+   * A prompt-only lesson has no document to ground, so its analysis is a planning call: the faster model writes the
+   * blueprint in about half the time (measured on production). Documents keep the stronger model.
+   */
+  readonly promptAnalysisModel = process.env.CLAUDE_PROMPT_ANALYSIS_MODEL || this.genModel;
   private readonly analysisEffort = (process.env.CLAUDE_EFFORT || "medium") as Effort;
 
   constructor(client?: Anthropic) {
@@ -120,7 +126,8 @@ export class ClaudeAiProvider implements AiProvider {
   }
 
   async analyze(ctx: LessonContext): Promise<Blueprint> {
-    return (await this.ask(BlueprintSchema, documentBlock({ ...ctx, objectives: [], blueprint: null }), analyzeTask(ctx), this.strong())).out;
+    const opts = isPromptOnly(ctx) ? { model: this.promptAnalysisModel, effort: this.analysisEffort } : this.strong();
+    return (await this.ask(BlueprintSchema, documentBlock({ ...ctx, objectives: [], blueprint: null }), analyzeTask(ctx), opts)).out;
   }
 
   async analyzeChunk(ctx: LessonContext, chunk: string): Promise<Blueprint> {

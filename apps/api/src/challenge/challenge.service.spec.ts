@@ -51,7 +51,7 @@ class FakeDb {
   };
 
   participant = {
-    findMany: async ({ where }: any) => this.participants.filter((p) => p.sessionId === where.sessionId).map((p) => ({ ...p, roundResults: this.results.filter((r) => r.participantId === p.id).map((r) => ({ round: r.round })) })),
+    findMany: async ({ where }: any) => this.participants.filter((p) => p.sessionId === where.sessionId).map((p) => ({ ...p, roundResults: this.results.filter((r) => r.participantId === p.id).map((r) => ({ round: r.round, secondsLeft: r.secondsLeft })) })),
     findUnique: async ({ where }: any) => this.participants.find((p) => p.sessionId === where.sessionId_studentId.sessionId && p.studentId === where.sessionId_studentId.studentId) ?? null,
     create: async ({ data }: any) => {
       if (this.participants.some((p) => p.sessionId === data.sessionId && p.studentId === data.studentId)) throw new Prisma.PrismaClientKnownRequestError("dup", { code: "P2002", clientVersion: "x" });
@@ -334,6 +334,27 @@ describe("scoring a round on the server", () => {
     ctx.emitted.length = 0;
     return ctx;
   }
+
+  it("lastTimeSec: seconds taken this round (null before submitting); a team shows its slowest finished member", async () => {
+    const { service, db } = await running({ challengeMode: "INDIVIDUAL" });
+    expect((await service.teacherView("T1", "SE1", "en")).leaderboard.every((e) => e.lastTimeSec === null)).toBe(true);
+    jest.setSystemTime(new Date(NOW.getTime() + 20_000));
+    await service.submitRound("S1", "SE1", correct);
+    jest.setSystemTime(new Date(NOW.getTime() + 42_000));
+    await service.submitRound("S2", "SE1", correct);
+    const solo = (await service.teacherView("T1", "SE1", "en")).leaderboard;
+    expect(solo.find((e) => e.name === "Kid 1.")?.lastTimeSec).toBe(20);
+    expect(solo.find((e) => e.name === "Kid 2.")?.lastTimeSec).toBe(42);
+    expect(solo.find((e) => e.name === "Kid 3.")?.lastTimeSec).toBeNull();
+
+    db.session().challengeMode = "TEAMS";
+    db.participants[0].team = 0;
+    db.participants[1].team = 0;
+    db.participants[2].team = 1;
+    const teams = (await service.teacherView("T1", "SE1", "en")).leaderboard;
+    expect(teams.find((e) => e.id === "0")?.lastTimeSec).toBe(42); // the slower of 20s and 42s
+    expect(teams.find((e) => e.id === "1")?.lastTimeSec).toBeNull();
+  });
 
   it("base points are the round's share of 100, plus a speed bonus from the SERVER's seconds left", async () => {
     const { service, db } = await running();

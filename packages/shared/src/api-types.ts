@@ -367,6 +367,8 @@ export interface ChallengeEntry {
   points: number;
   roundsDone: number;
   finishedCurrentRound: boolean;
+  /** Seconds taken to finish the current (or last) round; for a team the slowest finished member. null until finished. */
+  lastTimeSec: number | null;
 }
 
 /** One view, shaped by who asks: the projector/teacher, or a student (who also gets `you`). */

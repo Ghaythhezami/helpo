@@ -29,5 +29,6 @@
   "preview.game.sentencesN": "{n} جمل للترتيب",
   "preview.game.story": "درب القصة:",
   "preview.game.storyN": "{n} صفحات بأسئلة عند المحطات",
-  "preview.game.letters": "أزهار الحروف:"
+  "preview.game.letters": "أزهار الحروف:",
+  "ca.time.label": "أنهى في {n} ثانية"
 }

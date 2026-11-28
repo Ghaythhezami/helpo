@@ -1,0 +1,110 @@
+/* v11: space and clarity pass on the lesson workspace (owner and Ghayth feedback, 2026-11-28).
+   Rail titles clamp to two lines, worksheet options read as a lettered list, the Game tab is a gallery of the
+   kit's playable templates, and the Cards tab opens on a one-page summary card that prints on its own. */
+
+/* ---- items rail: two lines per item, so a 10-question quiz fits without scrolling ---- */
+.tapp .ws-list .row-main .row-lbl {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+/* ---- worksheet: options as a lettered list (was one dense parenthesis) ---- */
+.wsopts { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 16px; font-size: var(--fs-sm); color: var(--c-text-muted); }
+.wsopts li { display: flex; gap: 8px; align-items: baseline; min-width: 0; padding: 0; border: 0; background: none; }
+.wsl { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--c-surface-sunk); border: 1px solid var(--c-border); font-size: 12px; font-weight: var(--fw-strong); color: var(--c-text); }
+
+/* ---- Game tab: the templates gallery ---- */
+.gmg .gmg-lead { margin: 0; color: var(--c-text-muted); }
+.gmg-grid { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--sp-3); }
+.gmg-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr auto auto;
+  column-gap: 10px;
+  row-gap: 6px;
+  padding: 14px;
+  border-radius: var(--r-lg);
+  border: 1.5px solid var(--c-border);
+  background: var(--c-surface);
+  transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+.gmg-card:hover { border-color: var(--c-border-strong); transform: translateY(-2px); box-shadow: var(--e1); }
+.gmg-card.think { border-color: color-mix(in srgb, var(--c-accent) 35%, var(--c-border)); }
+.gmg-ic { grid-row: 1; display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--c-accent-soft); color: var(--c-accent); }
+.gmg-ic .ic { width: 20px; height: 20px; }
+.gmg-name { grid-row: 1; align-self: center; font-size: var(--fs-md); line-height: 1.2; }
+.gmg-desc { grid-column: 1 / -1; font-size: var(--fs-sm); color: var(--c-text-muted); line-height: 1.35; }
+.gmg-tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.gmg-tag { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: var(--r-pill); background: var(--c-surface-sunk); border: 1px solid var(--c-border); font-size: 12px; font-weight: var(--fw-strong); color: var(--c-text-muted); }
+.gmg-tag.think { background: var(--c-accent-soft); color: var(--c-accent); border-color: transparent; }
+.gmg-try { grid-column: 1 / -1; justify-self: start; }
+.gmg-data { margin-top: var(--sp-3); }
+.gmg-data summary { cursor: pointer; font-weight: var(--fw-strong); color: var(--c-text-muted); min-height: 32px; display: flex; align-items: center; }
+.gmg-data p { margin: 6px 0; }
+
+/* ---- Cards tab: the one-page summary card ---- */
+.sumcard {
+  --sc-ink: var(--c-text);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 22px;
+  border-radius: var(--r-xl);
+  border: 1.5px solid var(--c-border);
+  background:
+    radial-gradient(ellipse 60% 40% at 100% 0%, color-mix(in srgb, var(--c-accent) 9%, transparent), transparent 70%),
+    var(--c-surface);
+  color: var(--sc-ink);
+}
+.sc-head { display: grid; gap: 2px; padding-bottom: 10px; border-bottom: 2px dashed var(--c-border); }
+.sc-kicker { margin: 0; font-size: 12px; font-weight: var(--fw-strong); letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-accent); }
+.sc-head h4 { margin: 0; font-size: clamp(20px, 2.2vw, 26px); line-height: 1.15; text-wrap: balance; }
+.sc-meta { margin: 0; color: var(--c-text-muted); font-size: var(--fs-sm); }
+.sc-big { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-lg); background: var(--c-attention-bg); }
+.sc-big .ic { flex: none; width: 22px; height: 22px; color: var(--c-attention); margin-top: 2px; }
+.sc-big p { margin: 0; font-size: var(--fs-md); line-height: 1.45; font-weight: 600; }
+.sc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.sc-box { padding: 12px 14px; border-radius: var(--r-lg); background: var(--c-surface-sunk); border: 1px solid var(--c-border); min-width: 0; }
+.sc-box h5, .sc-goals h5 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 15px; }
+.sc-box h5 .ic, .sc-goals h5 .ic { width: 18px; height: 18px; color: var(--c-accent); }
+.sc-abc { display: inline-grid; place-items: center; width: 18px; font-size: 13px; font-weight: 900; color: var(--c-accent); }
+.sc-box ul, .sc-box ol, .sc-goals ul { margin: 0; padding-inline-start: 18px; display: grid; gap: 5px; font-size: var(--fs-sm); line-height: 1.4; }
+.sc-box dl { margin: 0; display: grid; gap: 6px; font-size: var(--fs-sm); }
+.sc-box dl div { display: grid; grid-template-columns: minmax(80px, 34%) 1fr; gap: 8px; }
+.sc-box dt { font-weight: var(--fw-strong); }
+.sc-box dd { margin: 0; color: var(--c-text-muted); }
+.sc-warn { background: var(--c-danger-bg); border-color: transparent; }
+.sc-warn h5 .ic { color: var(--c-danger); }
+.sc-goals { padding-top: 10px; border-top: 2px dashed var(--c-border); }
+.sc-goals ul { list-style: "✓  "; }
+
+/* Print: only the summary card, on one page (Cards tab > Print or save as PDF). */
+@media print {
+  body.print-sumcard * { visibility: hidden !important; }
+  body.print-sumcard .sumcard, body.print-sumcard .sumcard * { visibility: visible !important; }
+  body.print-sumcard .sumcard {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    padding: 14mm;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+    gap: 10px;
+    font-size: 11pt;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  @page { size: A4; margin: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gmg-card { transition: none; }
+  .gmg-card:hover { transform: none; }
+}

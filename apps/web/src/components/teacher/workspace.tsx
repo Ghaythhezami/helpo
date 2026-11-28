@@ -268,9 +268,9 @@ function WorkspaceBody({ lesson }: { lesson: LessonDetail }) {
       case "QUIZ":
         return <QuizPreview {...common} onSave={onSave} lessonTitle={lesson.title} />;
       case "GAME":
-        return <GamePreview resource={resource} />;
+        return <GamePreview resource={resource} lesson={lesson} />;
       case "CARDS":
-        return <CardsPreview resource={resource} />;
+        return <CardsPreview resource={resource} lesson={lesson} />;
     }
   })();
 
@@ -337,7 +337,7 @@ function WorkspaceBody({ lesson }: { lesson: LessonDetail }) {
                 onClick={() => { setSlideIndex(i); document.getElementById(`item-${tab.toLowerCase()}-${i}`)?.scrollIntoView({ block: "nearest" }); setSheet(null); }}
               >
                 <span className="num">{i + 1}</span>
-                {row.label.replace(/^\d+\.\s*/, "")}
+                <span className="row-lbl" title={row.label}>{row.label.replace(/^\d+\.\s*/, "")}</span>
               </button>
               {canEditList && (
                 <span className="row-menu-wrap">

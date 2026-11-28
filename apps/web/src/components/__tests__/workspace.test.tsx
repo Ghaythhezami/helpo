@@ -154,16 +154,16 @@ describe("Workspace", () => {
     await waitFor(() => expect(calls.filter((c) => c.method === "PATCH").length).toBe(2));
   });
 
-  it("pages through slides and toggles Draw on slide", async () => {
+  it("pages through slides and toggles Draw", async () => {
     mockFetch(route());
     renderWithProviders(<Workspace id="l1" />, { scope: "teacher" });
     await screen.findByRole("heading", { level: 1 });
     expect(screen.getByText("1 / 7")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Next slide" }));
     expect(screen.getByText("2 / 7")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Draw on slide" }));
+    await userEvent.click(screen.getByRole("button", { name: "Draw" }));
     expect(screen.getByRole("toolbar", { name: "Drawing tools" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Draw on slide" }));
+    await userEvent.click(screen.getByRole("button", { name: "Draw" }));
     expect(screen.queryByRole("toolbar", { name: "Drawing tools" })).not.toBeInTheDocument();
   });
 

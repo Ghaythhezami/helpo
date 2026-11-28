@@ -129,6 +129,10 @@ describe("CardsGrid and CardsPreview", () => {
   it("toggles deck and grid and links the PDF export", async () => {
     const r = resource("CARDS", cardsContent);
     renderWithProviders(<CardsPreview resource={r} />);
+    // the one-page summary card opens first; the deck and grid are one tap away
+    expect(screen.getByRole("radio", { name: "Summary card" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("button", { name: "Print or save as PDF" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Deck" }));
     expect(screen.getByRole("radio", { name: "Deck" })).toHaveAttribute("aria-checked", "true");
     expect(document.getElementById("item-cards-0")).toBeNull();
     await userEvent.click(screen.getByRole("radio", { name: "Grid" }));

@@ -70,7 +70,7 @@ test.describe("create a lesson kit and work in the workspace", () => {
       Worksheet: /pts/,
       Quiz: /Q1/,
       Game: /\S/,
-      Cards: /11 cards|cards/,
+      Cards: /Lesson summary card/,
     };
     for (const name of ["Slides", "Worksheet", "Quiz", "Game", "Cards"] as const) {
       const panel = await openTab(page, name);
@@ -107,8 +107,12 @@ test.describe("create a lesson kit and work in the workspace", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
   });
 
-  test("the cards tab is a flip deck with piles, and a grid toggle", async () => {
+  test("the cards tab opens on the one-page summary card, then a flip deck with piles, and a grid toggle", async () => {
     await openTab(page, "Cards");
+    await expect(page.getByRole("radio", { name: "Summary card" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.locator(".sumcard")).toContainText("Lesson summary card");
+    await expect(page.getByRole("button", { name: "Print or save as PDF" })).toBeVisible();
+    await page.getByRole("radio", { name: "Deck" }).click();
     const card = page.getByRole("button", { name: /Card 1 of/ }).first();
     await expect(card).toBeVisible();
     await card.focus();

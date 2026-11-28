@@ -1,6 +1,6 @@
 "use client";
-import { useReducer, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import type { CardsContent, ResourceView } from "@helpo/shared";
+import { useMemo, useReducer, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import type { CardsContent, LessonDetail, ResourceView } from "@helpo/shared";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, ArrowRight, Check, RotateCcw, Shuffle } from "lucide-react";
 import { currentCard, deckReducer, initDeck, remainingCards } from "@/lib/cards-deck";
@@ -9,9 +9,11 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { Chip } from "@/components/ui/pill";
 import { Progress } from "@/components/ui/progress";
 import { exportHref } from "@/components/teacher/lesson-actions";
+import { PrintSummaryButton, SummaryCardView } from "@/components/teacher/summary-card";
+import { hasSummary, summaryCardOf } from "@/lib/summary-card";
 
 type Card = CardsContent["cards"][number];
-type CardView = "deck" | "grid";
+type CardView = "summary" | "deck" | "grid";
 
 const SWIPE_PX = 48;
 const SPRING = { type: "spring", stiffness: 220, damping: 24 } as const;
@@ -165,26 +167,46 @@ export function CardsGrid({ cards }: { cards: Card[] }) {
   );
 }
 
-/** Teacher tab: deck by default, a Deck | Grid toggle and the print/PDF export. */
-export function CardsPreview({ resource }: { resource: ResourceView }) {
+/**
+ * Teacher tab: the one-page summary card by default (built from the kit, no extra AI request), then the flash-card
+ * deck and grid. Summary prints from the browser (both languages); the grid has the PDF export.
+ */
+export function CardsPreview({ resource, lesson }: { resource: ResourceView; lesson?: Pick<LessonDetail, "title" | "blueprint" | "objectives"> }) {
   const { t } = useI18n();
   const content = resource.content as CardsContent;
-  const [view, setView] = useState<CardView>("deck");
+  const summary = useMemo(
+    () => summaryCardOf({ title: lesson?.title ?? t("resource.CARDS"), blueprint: lesson?.blueprint ?? null, cards: content, objectives: lesson?.objectives ?? [] }),
+    [lesson, content, t],
+  );
+  const withSummary = hasSummary(summary);
+  const views: CardView[] = withSummary ? ["summary", "deck", "grid"] : ["deck", "grid"];
+  const [picked, setView] = useState<CardView>(withSummary ? "summary" : "deck");
+  const view = views.includes(picked) ? picked : views[0];
   return (
     <div className="doc cdk-doc" data-resource-id={resource.id}>
       <div className="cdk-head">
         <h3>{t("resource.CARDS")}</h3>
         <div className="cdk-seg" role="radiogroup" aria-label={t("cards.view")}>
-          {(["deck", "grid"] as const).map((v) => (
+          {views.map((v) => (
             <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => setView(v)}>
               {t(`cards.view.${v}` as "cards.view.deck")}
             </button>
           ))}
         </div>
-        <a className={buttonClass("secondary", "sm")} href={exportHref(resource.id, "pdf")} download>{t("cards.export")}</a>
+        {view === "summary" ? (
+          <PrintSummaryButton />
+        ) : (
+          <a className={buttonClass("secondary", "sm")} href={exportHref(resource.id, "pdf")} download>{t("cards.export")}</a>
+        )}
       </div>
-      <div className="dm"><span>{t("preview.cards.meta", { n: content.cards.length })}</span></div>
-      {view === "deck" ? <CardsDeck cards={content.cards} seed={resource.id} /> : <CardsGrid cards={content.cards} />}
+      {view === "summary" ? (
+        <SummaryCardView card={summary} />
+      ) : (
+        <>
+          <div className="dm"><span>{t("preview.cards.meta", { n: content.cards.length })}</span></div>
+          {view === "deck" ? <CardsDeck cards={content.cards} seed={resource.id} /> : <CardsGrid cards={content.cards} />}
+        </>
+      )}
     </div>
   );
 }

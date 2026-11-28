@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CheckView, ResourceView } from "@helpo/shared";
 import { CardsPreview } from "@/components/teacher/cards-deck";
@@ -52,34 +52,38 @@ describe("resource previews", () => {
     expect(saved.questions[0].options[1].correct).toBe(true);
   });
 
-  it("plays the match preview and flips cards", async () => {
-    renderWithProviders(<GamePreview resource={resource("GAME", gameContent)} />);
-    await userEvent.click(screen.getAllByRole("button", { name: "Roots" })[0]);
-    await userEvent.click(screen.getByRole("button", { name: "Take in water" }));
-    expect(statusText()).toMatch(/Matched/);
-    renderWithProviders(<CardsPreview resource={resource("CARDS", cardsContent)} />);
-    await userEvent.click(screen.getByRole("button", { name: /Term 1/ }));
-    expect(screen.getByText("Meaning 1")).toBeInTheDocument();
+  it("the Game tab is a gallery: one card per playable template, thinking games first, each with Try it", () => {
+    renderWithProviders(<GamePreview resource={resource("GAME", gameContent)} lesson={{ id: "L1", band: "NAVIGATOR", resources: [] }} />);
+    const cards = screen.getAllByRole("listitem").filter((li) => li.classList.contains("gmg-card"));
+    expect(cards.length).toBeGreaterThan(2);
+    const names = cards.map((c) => c.querySelector(".gmg-name")?.textContent);
+    expect(names.indexOf("Sort it")).toBeLessThan(names.indexOf("Match it")); // thinking games come first
+    expect(screen.getByText(new RegExp(`${cards.length} games ready for this class`))).toBeInTheDocument();
+    const sort = cards[names.indexOf("Sort it")];
+    expect(within(sort).getByText("Thinking game")).toBeInTheDocument();
+    expect(within(sort).getByText(`${gameContent.sortItems.length} items`)).toBeInTheDocument();
+    expect(within(sort).getByRole("link", { name: "Try Sort it as a student" })).toHaveAttribute("href", "/app/lessons/L1/preview?game=SORT");
   });
 
-  it("lists the game kinds thinking-first and marks the odd item in a read-only sample", () => {
+  it("keeps the raw game data one click away and marks the odd item", async () => {
     const content = { ...gameContent, oddOneOut: [{ items: ["Oak", "Pine", "Rose", "Maple"], oddIndex: 2, explanation: "A rose is a flower." }] };
     renderWithProviders(<GamePreview resource={resource("GAME", content)} />);
-    const group = screen.getByRole("group", { name: "Odd one out:" });
-    expect(group).toHaveTextContent("Rose (odd one out)");
-    expect(group).not.toHaveTextContent("Oak (odd one out)");
-    expect(group).toHaveTextContent("A rose is a flower.");
-    const text = document.querySelector(".doc")!.textContent ?? "";
-    const at = (label: string) => text.indexOf(label);
-    expect(at("Sort:")).toBeLessThan(at("Sequence:"));
-    expect(at("Sequence:")).toBeLessThan(at("Odd one out:"));
-    expect(at("Odd one out:")).toBeLessThan(at("Roots"));
-    expect(at("Roots")).toBeLessThan(at("True or false:"));
+    await userEvent.click(screen.getByText("Game data"));
+    const text = document.querySelector(".gmg-data")!.textContent ?? "";
+    expect(text).toContain("[Rose]");
+    expect(text).not.toContain("[Oak]");
+    expect(text).toContain("A rose is a flower.");
+    expect(text.indexOf("Sort:")).toBeLessThan(text.indexOf("Sequence:"));
+    expect(screen.queryByRole("link", { name: /Try/ })).not.toBeInTheDocument(); // no lesson id, no deep link
   });
 
-  it("shows no odd one out sample for older lessons without one", () => {
-    renderWithProviders(<GamePreview resource={resource("GAME", { ...gameContent, oddOneOut: [] })} />);
-    expect(screen.queryByRole("group", { name: "Odd one out:" })).not.toBeInTheDocument();
+  it("names the templates this kit cannot play, and flips flash cards in the deck", async () => {
+    renderWithProviders(<GamePreview resource={resource("GAME", { ...gameContent, oddOneOut: [] })} lesson={{ id: "L1", band: "NAVIGATOR", resources: [] }} />);
+    expect(screen.getByText(/Not enough content in this kit for: .*Odd one out/)).toBeInTheDocument();
+    renderWithProviders(<CardsPreview resource={resource("CARDS", cardsContent)} />);
+    await userEvent.click(screen.getByRole("radio", { name: "Deck" }));
+    await userEvent.click(screen.getByRole("button", { name: /Term 1/ }));
+    expect(screen.getByText("Meaning 1")).toBeInTheDocument();
   });
 });
 

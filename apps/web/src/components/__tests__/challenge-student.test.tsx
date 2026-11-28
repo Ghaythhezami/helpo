@@ -16,7 +16,7 @@ jest.mock("next/navigation", () => ({
 jest.setTimeout(40000);
 beforeEach(() => window.sessionStorage.clear());
 
-const entry = (id: string, name: string, points: number, extra = {}) => ({ id, name, emoji: null, points, roundsDone: 1, finishedCurrentRound: false, ...extra });
+const entry = (id: string, name: string, points: number, extra = {}) => ({ id, name, emoji: null, points, roundsDone: 1, finishedCurrentRound: false, lastTimeSec: null, ...extra });
 const view = (extra: Partial<ChallengeView> & { lessonId?: string } = {}): ChallengeView => ({
   sessionId: "s1",
   lessonId: "l1",

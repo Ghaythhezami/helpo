@@ -29,5 +29,6 @@
   "preview.game.sentencesN": "{n} sentences to put in order",
   "preview.game.story": "Story trail:",
   "preview.game.storyN": "{n} pages with checkpoint questions",
-  "preview.game.letters": "Letter bloom:"
+  "preview.game.letters": "Letter bloom:",
+  "ca.time.label": "finished in {n} seconds"
 }
