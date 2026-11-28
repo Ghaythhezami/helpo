@@ -19,20 +19,47 @@ const MAX_IDEAS = 5;
 const MAX_WORDS = 6;
 const MAX_STEPS = 6;
 
-/** The first `n` sentences of a text (never cuts inside a sentence). */
-export function firstSentences(text: string, n: number): string {
-  const parts = text.trim().match(/[^.!?؟]+[.!?؟]+["'”)]*\s*|[^.!?؟]+$/g) ?? [];
-  return parts.slice(0, n).join("").trim();
+const SENTENCE_END = new Set([".", "!", "?", "؟"]);
+
+/** Splits a text into sentences in one linear pass (no regex, so no backtracking on long AI text). */
+export function sentencesOf(text: string): string[] {
+  const out: string[] = [];
+  let current = "";
+  for (const ch of text.trim()) {
+    current += ch;
+    if (SENTENCE_END.has(ch)) {
+      if (current.trim()) out.push(current.trim());
+      current = "";
+    }
+  }
+  if (current.trim()) out.push(current.trim());
+  return out;
 }
 
-/** Sentences that talk ABOUT the lesson to the teacher ("This 45-minute lesson introduces...", "Students will..."). */
-const TEACHER_META = /^(?:this|in this|the)\b[^.]{0,40}\blesson\b|^(?:students|learners|pupils)\s+(?:will|learn|explore|discover|should)\b|^هذا الدرس|^في هذا الدرس|^سيتعلم الطلاب/i;
+/** The first `n` sentences of a text (never cuts inside a sentence). */
+export function firstSentences(text: string, n: number): string {
+  return sentencesOf(text).slice(0, n).join(" ");
+}
+
+const META_OPENERS = ["this ", "in this ", "the "];
+const STUDENT_OPENERS = ["students ", "learners ", "pupils "];
+const STUDENT_VERBS = ["will", "learn", "explore", "discover", "should"];
+const ARABIC_META = ["هذا الدرس", "في هذا الدرس", "سيتعلم الطلاب"];
+
+/** True for a sentence that talks ABOUT the lesson to the teacher ("This 45-minute lesson...", "Students will..."). */
+export function isTeacherFraming(sentence: string): boolean {
+  const s = sentence.trim().toLowerCase();
+  if (ARABIC_META.some((p) => s.startsWith(p))) return true;
+  if (META_OPENERS.some((p) => s.startsWith(p)) && s.slice(0, 60).includes("lesson")) return true;
+  const student = STUDENT_OPENERS.find((p) => s.startsWith(p));
+  return Boolean(student) && STUDENT_VERBS.includes(s.slice(student!.length).split(" ")[0]);
+}
 
 /** The big idea of a summary: up to two sentences that state the content itself, skipping teacher-facing framing. */
 export function bigIdeaOf(summary: string): string {
-  const sentences = summary.trim().match(/[^.!?؟]+[.!?؟]+["'”)]*\s*|[^.!?؟]+$/g) ?? [];
-  const content = sentences.filter((x) => !TEACHER_META.test(x.trim()));
-  return (content.length ? content : sentences).slice(0, 2).join("").trim();
+  const sentences = sentencesOf(summary);
+  const content = sentences.filter((x) => !isTeacherFraming(x));
+  return (content.length ? content : sentences).slice(0, 2).join(" ");
 }
 
 /** Shortens to about `max` characters at a word boundary, with an ellipsis. */

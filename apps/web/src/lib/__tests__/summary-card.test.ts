@@ -1,5 +1,5 @@
 import type { Blueprint, CardsContent } from "@helpo/shared";
-import { bigIdeaOf, clip, firstSentences, hasSummary, summaryCardOf } from "../summary-card";
+import { bigIdeaOf, clip, firstSentences, hasSummary, isTeacherFraming, sentencesOf, summaryCardOf } from "../summary-card";
 
 const bp: Blueprint = {
   title: "Renewable energy",
@@ -52,6 +52,12 @@ describe("summary card (one page, no extra AI request)", () => {
     expect(bigIdeaOf(text)).toBe("Renewable sources refill naturally. Wind turbines turn moving air into electricity.");
     expect(bigIdeaOf("This lesson is short.")).toBe("This lesson is short."); // nothing else to say: keep it
     expect(bigIdeaOf("في هذا الدرس نتعرف على الماء. الماء يتبخر بالحرارة.")).toBe("الماء يتبخر بالحرارة.");
+    expect(isTeacherFraming("Learners explore the cycle.")).toBe(true);
+    expect(isTeacherFraming("Students are often surprised by this.")).toBe(false); // not a framing verb
+    expect(isTeacherFraming("The following lesson covers the water cycle.")).toBe(true);
+    expect(isTeacherFraming("The sun heats water in oceans and lakes.")).toBe(false);
+    expect(sentencesOf("No end mark here")).toEqual(["No end mark here"]);
+    expect(sentencesOf("  ")).toEqual([]);
   });
 
   it("clips at a word boundary and keeps whole sentences (Arabic question mark too)", () => {
