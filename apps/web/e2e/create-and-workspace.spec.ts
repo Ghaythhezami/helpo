@@ -177,7 +177,7 @@ test.describe("create a lesson kit and work in the workspace", () => {
     await expect(page.getByRole("status").filter({ hasText: /Preview/ })).toBeVisible();
 
     const choose = page.getByRole("group", { name: "What to preview" });
-    await expect(choose.getByRole("button", { name: "Quiz" })).toHaveAttribute("aria-pressed", "true");
+    await expect(choose.getByRole("button", { name: "Quiz", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("heading", { name: /^Question 1 of \d+$/ })).toBeVisible();
     await expect(page.getByRole("main").getByRole("group").getByRole("button").first()).toBeVisible();
 

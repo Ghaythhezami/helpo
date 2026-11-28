@@ -207,6 +207,9 @@ describe("polling follows the socket", () => {
     expect(lessonStatusDiffers(l, statusOf(l, { resources: [{ kind: "SLIDES", status: "WORKING", progress: 3, error: null }, ...statusOf(l).resources.slice(1)] }))).toBe(true);
     expect(lessonStatusDiffers(l, statusOf(l, { translations: { ...l.translations, ar: "working" } as never }))).toBe(true);
     expect(lessonStatusDiffers({ ...l, translations: undefined as never }, statusOf(l, { translations: undefined as never }))).toBe(false);
+    // the review notes arrive after the kit opens: a stored trace ends "reviewing" and refetches the lesson once
+    expect(lessonStatusDiffers({ ...l, reviewing: true }, statusOf(l, { reviewing: false }))).toBe(true);
+    expect(lessonStatusDiffers({ ...l, reviewing: true }, statusOf(l, { reviewing: true }))).toBe(false);
   });
 
   it("follows a translation in progress even when the kit itself is ready", async () => {

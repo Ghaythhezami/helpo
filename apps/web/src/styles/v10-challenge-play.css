@@ -1,0 +1,49 @@
+/* v10-challenge-play: the student side of a live challenge (prefix .cp-). Light student theme for play, the dark arena (.ch-root) only for the final podium. */
+.cp { display: flex; flex-direction: column; gap: 12px; block-size: 100%; min-block-size: 0; }
+.cp-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 14px; border-radius: var(--r-lg); background: #fbfafd; border: 1px solid var(--line); box-shadow: var(--e1); }
+.cp-head h1 { flex: 1; min-inline-size: 120px; margin: 0; font: 600 clamp(18px, 2.4vw, 24px)/1.2 var(--font-fredoka), var(--font-nunito), sans-serif; color: var(--ink); }
+.cp-clock { min-block-size: 36px; font-variant-numeric: tabular-nums; }
+.cp-clock.low { background: var(--c-attention-bg, #fde4a3); color: var(--c-attention, #7a4e00); }
+.cp-bar { flex-basis: 100%; }
+.cp-game { flex: 1; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; padding-block-end: 8px; position: relative; }
+.cp-card { margin: auto; inline-size: min(560px, 100%); max-block-size: 100%; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: clamp(14px, 3vh, 28px) clamp(14px, 3vw, 28px); border-radius: var(--r-xl); background: #fff; border: 1px solid var(--line); box-shadow: var(--e2); }
+.cp-card h1 { margin: 0; font: 600 clamp(24px, 4vw, 34px)/1.15 var(--font-fredoka), var(--font-nunito), sans-serif; color: var(--ink); text-wrap: balance; }
+.cp-chip { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; padding: 0 16px; border-radius: 999px; background: var(--soft); color: var(--ink); font-weight: 800; margin: 0; }
+.cp-rank { margin: 4px 0 0; font-size: var(--fs-lg, 18px); font-weight: 800; color: var(--ink); }
+.cp-board { inline-size: 100%; text-align: start; }
+.cp-card .mascot { flex: none; }
+.sapp[data-band="explorer"] .cp-chip { min-block-size: 64px; font-size: 20px; }
+@media (max-height: 760px) { .cp-card .mascot { inline-size: 56px; block-size: 56px; } .cp-card { gap: 6px; } }
+
+/* the final podium reuses the dark arena (.ch-root is a fixed full-screen layer) */
+.cp-final { grid-template-rows: minmax(0, 1fr) auto; }
+.cp-final-main { display: flex; flex-direction: column; align-items: center; gap: 12px; min-block-size: 0; padding: clamp(12px, 3vh, 32px) 16px 0; }
+.cp-final-main .ch-podium { flex: 1; min-block-size: 0; }
+.cp-final-you { margin: 0; font-size: clamp(16px, 2.4vmin, 24px); font-weight: 800; color: var(--ch-text); text-align: center; }
+.cp-final-foot { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 12px 20px; padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); }
+.cp-final-foot .lnk { color: var(--ch-muted); min-block-size: 44px; display: inline-flex; align-items: center; }
+
+/* Share dialog: three big choices (live quiz, self-paced, live challenge) and the challenge options */
+.share-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.share-choice { min-block-size: 150px; padding: 16px; }
+.share-choice b { font-size: 20px; }
+@media (max-width: 900px) { .share-choices { grid-template-columns: minmax(0, 1fr); } .share-choice { min-block-size: 0; } }
+.cx { gap: 14px; }
+.cx-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cx-head b { font-size: var(--fs-xl, 22px); font-weight: 900; color: var(--ink); }
+.cx-modes button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.cx .stk2 { flex-wrap: wrap; }
+
+/* Buttons inside the arena layer render outside .tapp / .sapp, so they carry their own shape */
+.ch-root .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 48px; padding: 0 22px; border-radius: 999px; border: 2px solid transparent; font: 800 17px/1 var(--font-nunito), system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.ch-root .btn.big { min-block-size: 56px; padding: 0 28px; font-size: 19px; }
+.ch-root .btn.sm { min-block-size: 44px; padding: 0 18px; font-size: 15px; }
+.ch-root .btn:focus-visible, .ch-root .ch-tool:focus-visible { outline: 3px solid var(--ch-gold); outline-offset: 3px; }
+.ch-root .btn.sec { min-block-size: 48px; }
+.ch-acts { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
+
+/* projector round: the timer block and the leaderboard share one vertical centre, and the list keeps a readable width */
+.ch-round { align-items: center; }
+.ch-round .ch-side { align-self: center; justify-content: flex-start; }
+.ch-round .ch-main { align-self: center; inline-size: min(960px, 100%); max-block-size: 100%; }
+@media (max-width: 900px), (max-height: 600px) { .ch-round { align-items: stretch; } .ch-round .ch-main { align-self: stretch; } }

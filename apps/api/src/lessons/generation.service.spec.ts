@@ -147,7 +147,11 @@ describe("GenerationService.run", () => {
     expect(created[0]).toMatchObject({ itemRef: "Q4", messageEn: expect.any(String) });
     const lessonUpdates = db.lesson.update.mock.calls.map((c: unknown[]) => (c[0] as { data: Record<string, unknown> }).data);
     expect(lessonUpdates.find((d: Record<string, unknown>) => d.totalStatements)).toMatchObject({ tracedStatements: expect.any(Number) });
-    expect(lessonUpdates.at(-1)).toMatchObject({ status: "READY" });
+    // the kit opens (READY) before the review writes its trace counts: the review never holds the teacher
+    const readyAt = lessonUpdates.findIndex((d: Record<string, unknown>) => d.status === "READY");
+    const tracedAt = lessonUpdates.findIndex((d: Record<string, unknown>) => d.totalStatements);
+    expect(readyAt).toBeGreaterThanOrEqual(0);
+    expect(readyAt).toBeLessThan(tracedAt);
   });
 
   it("runs the single analysis call first and stores the blueprint when there is none", async () => {

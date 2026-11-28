@@ -184,3 +184,62 @@ Numbers are in the final report of this pass. Frames: `apps/web/qa/motion-v9/bef
 - Route exits: the App Router unmounts the old page at once, so only the entrance is spatial. A real cross-fade needs the View Transitions API through the Next router (the `viewTransition` flag in `next.config.ts`, outside this pass).
 - The MotionScore audit still needs Motion+.
 - The slide previews and the item editor belong to the slides pass and were not touched.
+
+
+---
+
+## v10 games and live challenge (2026-11-28)
+
+Brief: reuse the team's mini-game templates (`educator/mockups/minigame-src/mini-game.html`) as real, lesson-driven games, and add a teacher-run Live Challenge (Ghayth's live ICT competition and the source's Arena as inspiration).
+
+### Games ported (8 new, 14 in total, `GAME_KINDS` order everywhere)
+
+| Template | From the source | Upgrades |
+|---|---|---|
+| `FILL_BLANK` Word tiles | Word Tiles | Sentences with a missing word from the lesson (`fillBlanks`); 3 / 4 options by band |
+| `SENTENCE_BUILDER` | Sentence Builder | Word tiles into slots by tap or keyboard (Enter places, Backspace removes); distractor words; the tray follows the reading direction in Arabic |
+| `STORY_TRAIL` | Story Trail | Pages and checkpoint questions come from `story`; a trail of stops as progress |
+| `LETTERS` Letter bloom | Letter Bloom | `spellWords`, falling back to single-word vocabulary from the pairs; typing places letters; Arabic letters stay separate tiles |
+| `LISTEN` | Listen and Pick | `speechSynthesis` in `ar-SA` for Arabic text, else `en-US`; the word is always shown as text too (automatic when speech is missing) |
+| `REVEAL` Clue reveal | Picture Reveal | Our content is definitions, so clues appear step by step from the definition; guessing early shows an early-bird bonus |
+| `RUSH` Pair rush | Petal Rush | A pure tick-driven clock (45 to 90 s), a refilling board of four pairs, a combo flame; untimed when `explorer` |
+| `QUIZ_BLOOM` | Quiz Bloom | The lesson quiz. Students never see the answers: they are locked in with neutral feedback and graded at the end by `POST /play/practice/:lessonId/quiz`; a teacher preview has the answers and gives instant feedback |
+
+Shared upgrades: difficulty from the age band (Explorer: no clocks, free hints, 64 px targets, read-aloud; Studio: extra distractors or a clock), hints at 5 points and wrong tries at 1 point (free for Explorer), `wrongTries` and `hintsUsed` in the posted `GameResultBody`, a calm amber halo on a miss (v9), celebration only on a finished win, number keys for options, EN and AR with RTL, reduced motion. Every game reports its running result through `useReportProgress`, so a live challenge can post a round when the clock runs out.
+
+The six existing games are unchanged apart from that one hook. Practice hub, Preview as student, the Share dialog and the challenge round picker all list games through `GAME_KINDS` and `playableFor(content, quiz, band)` (`lib/practice.ts`), which also feeds Quiz bloom from the lesson quiz and Letter bloom from vocabulary.
+
+### Live Challenge
+
+| Screen | What it does |
+|---|---|
+| Share dialog | A third big choice, "Live challenge": pick 1 to 6 rounds (default: the top three thinking games), round length (default 2 min), and Teams (default), Individual or 1v1 duels. Grades 2 to 5 can only play in teams, with a one-line reason. Then the code, QR and link, and "Open the arena". |
+| Projector `/app/challenge/[sessionId]` | A dark, full-viewport arena (the only dark screen): lobby with live joiners and team shuffle, a 3-2-1 countdown, a timer ring counting down from `roundEndsAt` corrected for `serverNow`, a live leaderboard with layout-animated rank changes, ticking points and medals, team totals, head-to-head bars for duels, standings between rounds, and a champion podium with trophy and confetti. Controls: Start, Next round, End round, Finish, and a fullscreen toggle (F). |
+| Student `/play/challenge/[sessionId]` | Lobby ("You're in team Leaves!"), the countdown, the round's game in challenge mode with a visible clock, one submission per round (when the game finishes, when time runs out, or when the teacher ends the round), "Waiting for the next round" with the rank or the team's place (never an individual rank for Explorers), and a final podium. No page scroll; works on phones. Reached from the join code or "Live now" on the practice hub. |
+| Solo Arena `/play/arena/[lessonId]` | "Arena: you vs the computer": a short race with three bots whose skill follows the band, a live mini leaderboard, bot picks shown after each answer. Explorer sees no ranking. Practice only (local): the lesson quiz hides its answers, so the questions come from the game content (true/false, fill the gap, odd one out, pairs). |
+
+Realtime: `challenge.state`, `challenge.leaderboard` and `challenge.joined` refetch the challenge query. No polling while the socket is connected; 5 s fallback otherwise (`lib/challenge.ts`).
+
+### Motion (arena)
+
+Layout animation (`layout`, spring `soft`) for rank changes, a points tween, a countdown that springs each number in, a timer ring driven by `stroke-dashoffset` and colour only (amber under 10 s, never red), podium blocks rising in a stagger, one trophy bob and one confetti burst. Reduced motion: plain swaps and fades, no confetti motion.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `npm run typecheck -w @helpo/web` | clean |
+| `npm run lint -w @helpo/web` | 0 warnings |
+| `npm test -w @helpo/web` | 38 suites, 659 tests, 97.15 % lines (94.98 % statements) |
+| `npm run build -w @helpo/web` | passes; routes `/app/challenge/[sessionId]`, `/play/challenge/[sessionId]`, `/play/arena/[lessonId]` |
+| Playwright `e2e/challenge.spec.ts` | passes (1 test, about 25 s): teacher plus two student contexts join by code, start, both submit round 1, the projector shows points, End round, Finish, the podium and the student's "Champions!" screen. The demo class is an Explorer class, so the test plays in Teams and checks the Explorer rule text. Only this spec was run in this pass, not the other e2e specs. |
+| No-page-scroll check | `qa/v10/shoot-v10.mjs` (mocked API) at 360, 390, 1024, 1280 and 1440, EN and AR: 200 of 200 PASS (20 screens: the 8 new games, Solo Arena intro and play, the hub, student and projector lobby / round / between / final, the Share options); results in `qa/v10/scroll-check.txt`, 200 screenshots in `qa/v10/` |
+
+### Tool evidence and what was not done
+
+- The builders worked from `.local/v10-brief.md`, which encodes the impeccable, taste and emil-motion rules used above (calm, precise, alive; transform and opacity only; 160 ms exits; reduced-motion fallbacks). The skills themselves were not invoked as skills in this pass, and the Motion MCP and the paid MotionScore audit were not run. Treat the rules as applied by hand, as in v8.
+- Ghayth's site (https://g10g4.lovable.app) was not opened in a browser pane; the arena follows the brief's description of it.
+- The students' game screens were checked in jsdom and in the mocked-API screenshots, not on real devices.
+- The 3-2-1 countdown is a client-side visual intro: it does not shift `roundEndsAt`, so the first seconds of a round are spent on it.
+- Solo Arena posts no XP: practice quiz answers are hidden from students, so the arena cannot grade the quiz on the client.
+- The Studio per-item clock in the word games is off.

@@ -39,7 +39,7 @@ const make = (kind: ResourceKind, postProcess: (c: ResourceContent, rng?: () => 
   promptVersion: PROMPT_VERSIONS[kind],
   postProcess,
   validate: (out, ctx, opts) => {
-    const problems = contentProblems(kind, out, { quizCount: opts.quizCount, objectiveCodes: ctx.objectives.map((o) => o.code) });
+    const problems = contentProblems(kind, out, { quizCount: opts.quizCount, objectiveCodes: ctx.objectives.map((o) => o.code), gameV3: true });
     const language = ctx.blueprint?.language ?? ctx.locale;
     if (!languageMatches(collectTexts(out), language)) problems.push(`The text must be written in the language "${language}".`);
     return problems;
@@ -51,7 +51,7 @@ export const GENERATORS: Record<ResourceKind, Generator> = {
   WORKSHEET: make("WORKSHEET", (c) => postProcessWorksheet(c as WorksheetContent)),
   SLIDES: make("SLIDES", (c) => postProcessSlides(c as SlidesContent)),
   QUIZ: make("QUIZ", (c, rng) => postProcessQuiz(c as QuizContent, rng)),
-  GAME: make("GAME", (c) => postProcessGame(c as GameContent)),
+  GAME: make("GAME", (c, rng) => postProcessGame(c as GameContent, rng)),
 };
 
 export const MAX_ATTEMPTS = 3;

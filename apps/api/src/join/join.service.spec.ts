@@ -110,3 +110,24 @@ describe("JoinService", () => {
     await expect(service.joinWithName("123456", "1234 !!")).rejects.toMatchObject({ status: 400 });
   });
 });
+
+describe("JoinService with a Live Challenge", () => {
+  it("seats a student who joins by code, and by name, through the challenge service; other sessions never call it", async () => {
+    const db = mockPrisma();
+    db.participant.upsert.mockResolvedValue({ id: "P1", team: null, displayName: "Sara A." });
+    db.student.findFirst.mockResolvedValue({ id: "S1", displayName: "Sara A.", fullName: "Sara Ahmed" });
+    const challenge = { enroll: jest.fn(async () => undefined) };
+    const service = new JoinService(db, undefined, challenge as never);
+    db.activitySession.findFirst.mockResolvedValue(session({ type: "CHALLENGE" }));
+    const out = await service.join({ code: "123456", studentId: "S1" });
+    expect(out.result.next).toBe("challenge");
+    expect(challenge.enroll).toHaveBeenCalledWith(expect.objectContaining({ id: "SE1", type: "CHALLENGE" }), expect.objectContaining({ id: "P1" }));
+    const named = await service.joinWithName("123456", "Sara Ahmed");
+    expect(named.result.next).toBe("challenge");
+    expect(challenge.enroll).toHaveBeenCalledTimes(2);
+    db.activitySession.findFirst.mockResolvedValue(session({ type: "GAME" }));
+    await service.join({ code: "123456", studentId: "S1" });
+    expect(challenge.enroll).toHaveBeenCalledTimes(2);
+    await new JoinService(db).join({ code: "123456", studentId: "S1" }); // no challenge service wired: fine
+  });
+});

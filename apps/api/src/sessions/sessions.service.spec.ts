@@ -212,3 +212,46 @@ describe("SessionsService share settings", () => {
     expect((await service.get("T1", "SE1", "en")).isOpen).toBe(false);
   });
 });
+
+describe("SessionsService.create for a Live Challenge", () => {
+  const setup2 = async (band = "NAVIGATOR") => {
+    const ctx = await setup();
+    ctx.db.lesson.findFirst.mockResolvedValue(lessonRow({ classRoom: { band } }));
+    return ctx;
+  };
+  const challenge = { rounds: ["SORT", "MATCH", "FILL_BLANK"] as never, roundSeconds: 90, mode: "INDIVIDUAL" as const, teams: 4 };
+
+  it("opens a lobby (not live) with the rounds, the clock settings and the first game, scoped to the teacher", async () => {
+    const { db, service } = await setup2();
+    const view = await service.create("T1", { lessonId: "L1", type: "CHALLENGE", namesHidden: true }, "en", { challenge });
+    expect(view).toMatchObject({ status: "LOBBY", type: "CHALLENGE", game: "SORT", games: [{ game: "SORT", points: 34 }, { game: "MATCH", points: 33 }, { game: "FILL_BLANK", points: 33 }] });
+    const data = db.activitySession.create.mock.calls[0][0].data;
+    expect(data).toMatchObject({ type: "CHALLENGE", status: "LOBBY", startedAt: null, rounds: ["SORT", "MATCH", "FILL_BLANK"], roundSeconds: 90, challengeMode: "INDIVIDUAL", teamCount: 4, currentRound: -1, challengeStatus: "LOBBY", leaderboard: "INDIVIDUAL" });
+    expect(db.lesson.findFirst.mock.calls[0][0].where).toEqual({ id: "L1", teacherId: "T1" });
+  });
+
+  it("an Explorer class plays TEAMS whatever the teacher asked for, and its leaderboard stays TEAMS", async () => {
+    const { db, service } = await setup2("EXPLORER");
+    await service.create("T1", { lessonId: "L1", type: "CHALLENGE", namesHidden: true }, "en", { challenge: { ...challenge, mode: "INDIVIDUAL" } });
+    expect(db.activitySession.create.mock.calls[0][0].data).toMatchObject({ challengeMode: "TEAMS", leaderboard: "TEAMS" });
+    await service.create("T1", { lessonId: "L1", type: "CHALLENGE", namesHidden: true }, "en", { challenge: { ...challenge, mode: "DUEL" } });
+    expect(db.activitySession.create.mock.calls[1][0].data.challengeMode).toBe("TEAMS");
+  });
+
+  it("clamps the team count, needs a ready game and at least one round, de-duplicates rounds", async () => {
+    const { db, service } = await setup2();
+    await service.create("T1", { lessonId: "L1", type: "CHALLENGE", namesHidden: true }, "en", { challenge: { ...challenge, mode: "TEAMS", teams: 99, rounds: ["SORT", "SORT", "MATCH"] as never } });
+    expect(db.activitySession.create.mock.calls[0][0].data).toMatchObject({ teamCount: 6, rounds: ["SORT", "MATCH"], leaderboard: "TEAMS" });
+    await expect(service.create("T1", { lessonId: "L1", type: "CHALLENGE", namesHidden: true }, "en", { challenge: { ...challenge, rounds: [] } })).rejects.toMatchObject({ status: 400 });
+    await expect(service.create("T1", { lessonId: "L1", type: "CHALLENGE", namesHidden: true }, "en")).rejects.toMatchObject({ status: 400 });
+    db.lesson.findFirst.mockResolvedValue(lessonRow({ resources: [{ kind: "GAME", status: "FAILED" }] }));
+    await expect(service.create("T1", { lessonId: "L1", type: "CHALLENGE", namesHidden: true }, "en", { challenge })).rejects.toMatchObject({ status: 400, detail: expect.stringContaining("game") });
+  });
+
+  it("ending a challenge from the generic action marks it FINISHED so the podium shows", async () => {
+    const { db, service } = await setup2();
+    db.activitySession.findFirst.mockResolvedValue(sessionRow({ type: "CHALLENGE", status: "LIVE" }));
+    await service.action("T1", "SE1", "end", "en");
+    expect(db.activitySession.update.mock.calls[0][0].data).toMatchObject({ status: "ENDED", challengeStatus: "FINISHED" });
+  });
+});

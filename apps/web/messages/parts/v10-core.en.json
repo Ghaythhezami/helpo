@@ -1,0 +1,18 @@
+{
+  "game.FILL_BLANK": "Word tiles",
+  "game.SENTENCE_BUILDER": "Sentence builder",
+  "game.STORY_TRAIL": "Story trail",
+  "game.LETTERS": "Letter bloom",
+  "game.LISTEN": "Listen and pick",
+  "game.REVEAL": "Clue reveal",
+  "game.RUSH": "Pair rush",
+  "game.QUIZ_BLOOM": "Quiz bloom",
+  "game.FILL_BLANK.meta": "Pick the word that fits the gap",
+  "game.SENTENCE_BUILDER.meta": "Put the words in order",
+  "game.STORY_TRAIL.meta": "Read the story, answer at each stop",
+  "game.LETTERS.meta": "Unscramble the key word",
+  "game.LISTEN.meta": "Hear it, then pick its meaning",
+  "game.REVEAL.meta": "Guess the idea from the clues",
+  "game.RUSH.meta": "Match pairs before the clock ends",
+  "game.QUIZ_BLOOM.meta": "Answer the lesson quiz"
+}

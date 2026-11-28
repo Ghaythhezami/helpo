@@ -49,7 +49,36 @@ export const gameContent: GameContent = {
   sortItems: [["Sunlight", true], ["Water", true], ["Candy", false], ["Plastic", false]].map(([label, belongsInYes]) => ({ label: label as string, belongsInYes: belongsInYes as boolean })),
   equationTiles: ["carbon dioxide", "+", "water", "->", "glucose", "+", "oxygen"],
   statements: [{ text: "Plants make food.", isTrue: true, explanation: "With light." }, { text: "Roots make seeds.", isTrue: false, explanation: "Flowers do." }, { text: "Leaves catch light.", isTrue: true, explanation: "Yes." }, { text: "Plants eat soil.", isTrue: false, explanation: "No." }, { text: "Stems carry water.", isTrue: true, explanation: "Yes." }],
+  fillBlanks: [], sentenceBuilds: [], story: [], spellWords: [],
   oddOneOut: [{ items: ["Roots", "Stem", "Leaf", "Candy"], oddIndex: 3, explanation: "Candy is not a plant part." }, { items: ["Water", "Light", "Plastic", "Air"], oddIndex: 2, explanation: "Plants do not need plastic." }, { items: ["Flower", "Seed", "Fruit", "Rock"], oddIndex: 3, explanation: "A rock is not part of a plant." }, { items: ["Sun", "Rain", "Soil", "Phone"], oddIndex: 3, explanation: "A phone is not something plants need." }],
+};
+
+
+/** Content for the eight v10 templates (words, story, letters). Spread over `gameContent` for tests that play them. */
+export const v10Content = {
+  fillBlanks: [
+    { sentence: "Plants make food using ___ and water.", answer: "sunlight", options: ["sunlight", "candy", "plastic"] },
+    { sentence: "The ___ takes in water from the soil.", answer: "root", options: ["root", "flower", "seed"] },
+    { sentence: "Leaves hold green ___.", answer: "chlorophyll", options: ["chlorophyll", "sand", "salt"] },
+    { sentence: "Plants give out ___.", answer: "oxygen", options: ["oxygen", "smoke", "sound"] },
+  ],
+  sentenceBuilds: [
+    { words: ["Plants", "make", "their", "own", "food"], distractors: ["eat"] },
+    { words: ["Roots", "take", "in", "water"], distractors: ["sing"] },
+    { words: ["Leaves", "catch", "sunlight"], distractors: ["rocks"] },
+  ],
+  story: [
+    { text: "Mia planted a seed. She gave it water and put it by the window.", question: "What did Mia give the seed?", options: ["Water", "Candy", "Paint"], answerIndex: 0 },
+    { text: "Days later a small green shoot came up.", question: null, options: null, answerIndex: null },
+    { text: "The leaves turned toward the sun to catch light.", question: "What do leaves catch?", options: ["Light", "Rain boots", "Wind songs"], answerIndex: 0 },
+    { text: "Now Mia knows plants make their own food.", question: null, options: null, answerIndex: null },
+  ],
+  spellWords: [
+    { word: "root", hint: "It takes in water" },
+    { word: "leaf", hint: "It makes the food" },
+    { word: "stem", hint: "It carries water up" },
+    { word: "seed", hint: "A new plant starts here" },
+  ],
 };
 
 export const cardsContent = { cards: [1, 2, 3].map((i) => ({ front: `Term ${i}`, back: `Meaning ${i}`, emoji: "x", tag: "concept", concept: "c", objectiveCode: "O1" })) };
@@ -80,6 +109,7 @@ export const lesson = (extra: Partial<LessonDetail> = {}): LessonDetail =>
     resources: [resource("SLIDES", slidesContent), resource("WORKSHEET", worksheetContent), resource("QUIZ", quizContent), resource("GAME", gameContent), resource("CARDS", cardsContent)],
     checks: [{ id: "k1", resource: "QUIZ", itemRef: "Q1", kind: "FACT_CHECK", message: "Check the key.", suggestion: "Better text", sourcePage: 3, status: "OPEN" }],
     trace: { traced: 9, total: 10 },
+    reviewing: false,
     generation: { startedAt: now, finishedAt: now, seconds: 30 },
     blueprint: { title: "P", subject: "Science", gradeLevel: "Grade 6", language: "en", summary: "A summary.", standard: null, objectives: [{ code: "O1", text: "Understand.", bloom: "understand", sourcePage: 1 }], keyConcepts: [{ name: "Chlorophyll", definition: "Green.", sourcePage: 1 }], vocabulary: [{ term: "Glucose", meaning: "Sugar" }], processes: [], relations: [], commonMisconceptions: ["Plants eat soil"], difficulty: "medium", suggestedGameType: "matching" },
     prompt: null,

@@ -52,7 +52,7 @@ describe("validators", () => {
     expect(contentProblems("CARDS", { cards: [] }).join(" ")).toMatch(/8 to 15/);
     const long = { cards: Array.from({ length: 8 }, (_, i) => ({ front: `word ${i} `.repeat(30), back: "b", emoji: null, tag: "fact" as const, concept: "c", objectiveCode: "O1" })) };
     expect(contentProblems("CARDS", long).join(" ")).toMatch(/too long/);
-    expect(contentProblems("GAME", { type: "matching", title: "", instructions: "", timeLimitSec: null, pairs: [], gridSize: null, sortBaskets: { yes: "", no: "" }, sortItems: [], equationTiles: [], statements: [], oddOneOut: [] })).toHaveLength(5);
+    expect(contentProblems("GAME", { type: "matching", title: "", instructions: "", timeLimitSec: null, pairs: [], gridSize: null, sortBaskets: { yes: "", no: "" }, sortItems: [], equationTiles: [], statements: [], oddOneOut: [], fillBlanks: [], sentenceBuilds: [], story: [], spellWords: [] })).toHaveLength(5);
     const ws = (await demo.generateResource("WORKSHEET", ctx)).content as WorksheetContent;
     expect(contentProblems("WORKSHEET", ws)).toEqual([]);
   });
@@ -255,12 +255,12 @@ describe("repair loop", () => {
   });
 });
 
-describe("odd one out (game.v2)", () => {
+describe("odd one out (game.v3)", () => {
   const round = (over: Record<string, unknown> = {}) => ({ items: ["Phishing", "Malware", "Firewall", "Sandwich"], oddIndex: 3, explanation: "A sandwich is not a security measure.", ...over });
   const game = async () => (await demo.generateResource("GAME", ctx)).content as GameContent;
 
-  it("the game prompt is game.v2 and asks for 4 to 6 rounds of exactly 4 items", () => {
-    expect(PROMPT_VERSIONS.GAME).toBe("game.v2");
+  it("the game prompt is game.v3 and asks for 4 to 6 rounds of exactly 4 items", () => {
+    expect(PROMPT_VERSIONS.GAME).toBe("game.v3");
     const text = taskFor("GAME", { suggestedGame: "matching" });
     expect(text).toMatch(/oddOneOut \(4 to 6 rounds/);
     expect(text).toMatch(/EXACTLY 4/);
@@ -310,7 +310,7 @@ describe("odd one out (game.v2)", () => {
     const provider: AiProvider = Object.assign(Object.create(demo), {
       generateResource: jest.fn(async (_k: ResourceKind, _c: LessonContext, o: GenerateOptions): Promise<GeneratedResource> => {
         calls.push(o.problems);
-        return { content: calls.length === 1 ? bad : good, usage: { model: "m", promptVersion: "game.v2", tokensIn: 1, tokensOut: 1 } };
+        return { content: calls.length === 1 ? bad : good, usage: { model: "m", promptVersion: "game.v3", tokensIn: 1, tokensOut: 1 } };
       }),
     });
     const out = await generateWithRepair(provider, "GAME", ctx);

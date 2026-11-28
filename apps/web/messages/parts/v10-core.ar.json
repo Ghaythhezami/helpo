@@ -1,0 +1,18 @@
+{
+  "game.FILL_BLANK": "أكمل الفراغ",
+  "game.SENTENCE_BUILDER": "ابنِ الجملة",
+  "game.STORY_TRAIL": "درب القصة",
+  "game.LETTERS": "أزهار الحروف",
+  "game.LISTEN": "استمع واختر",
+  "game.REVEAL": "كشف الدليل",
+  "game.RUSH": "سباق الأزواج",
+  "game.QUIZ_BLOOM": "اختبار مزهر",
+  "game.FILL_BLANK.meta": "اختر الكلمة التي تملأ الفراغ",
+  "game.SENTENCE_BUILDER.meta": "رتّب الكلمات",
+  "game.STORY_TRAIL.meta": "اقرأ القصة وأجب عند كل محطة",
+  "game.LETTERS.meta": "رتّب الحروف لتكوّن الكلمة",
+  "game.LISTEN.meta": "استمع ثم اختر المعنى",
+  "game.REVEAL.meta": "خمّن الفكرة من الأدلة",
+  "game.RUSH.meta": "طابق الأزواج قبل انتهاء الوقت",
+  "game.QUIZ_BLOOM.meta": "أجب عن أسئلة الدرس"
+}

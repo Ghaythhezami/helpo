@@ -166,6 +166,8 @@ interface Strings {
   whyBack: (plants: boolean, title: string) => string;
   gameTitle: (plants: boolean, title: string) => string;
   termIs: (term: string, def: string) => string;
+  storyPage: (title: string, term: string, def: string) => string;
+  storyQuestion: (term: string) => string;
   oddWhy: (odd: string, title: string) => string;
   matchHeading: string;
   fillHeading: string;
@@ -207,6 +209,8 @@ const EN: Strings = {
   whyBack: (plants, title) => (plants ? "Plants make the food and oxygen that other living things need." : `${title} helps us explain what we see around us.`),
   gameTitle: (plants, title) => (plants ? "Plant parts match-up" : `${title}: match-up`),
   termIs: (term, def) => `${term} is ${def}.`,
+  storyPage: (title, term, def) => `Mia explores ${title}. She meets ${term}: ${def}.`,
+  storyQuestion: (term) => `What is ${term}?`,
   oddWhy: (odd, title) => `${odd} does not belong with the others: it is not part of ${title}.`,
   matchHeading: "Match the word to its meaning",
   fillHeading: "Fill in the blank",
@@ -248,6 +252,8 @@ const AR: Strings = {
   whyBack: (plants, title) => (plants ? "تصنع النباتات الغذاء والأكسجين اللذين تحتاجهما الكائنات الحية الأخرى." : `يساعدنا ${title} على تفسير ما نراه حولنا.`),
   gameTitle: (plants, title) => (plants ? "مطابقة أجزاء النبات" : `${title}: مطابقة`),
   termIs: (term, def) => `${term}: ${def}.`,
+  storyPage: (title, term, def) => `تستكشف ليلى ${title}. فتتعرّف على ${term}: ${def}.`,
+  storyQuestion: (term) => `ما هو ${term}؟`,
   oddWhy: (odd, title) => `${odd} لا ينتمي إلى البقية: فهو ليس جزءًا من ${title}.`,
   matchHeading: "طابِق الكلمة بمعناها",
   fillHeading: "أكمل الفراغ",
@@ -679,7 +685,42 @@ export class DemoAiProvider implements AiProvider {
           ? { text: S.termIs(t.term, t.def), isTrue: true, explanation: S.termIs(t.term, t.def) }
           : { text: S.termIs(t.term, T[(i + 3) % T.length].def), isTrue: false, explanation: S.termIs(t.term, t.def) },
       ),
+      ...this.gameV3(topic, S),
     };
+  }
+
+  /** The game.v3 fields, derived from the topic's own terms so every template can be played offline. */
+  private gameV3(topic: Topic, S: Strings): Pick<GameContent, "fillBlanks" | "sentenceBuilds" | "story" | "spellWords"> {
+    const T = topic.terms;
+    const fillBlanks = T.slice(0, 5).map((t, i) => {
+      const wrong = [1, 2, 3].map((k) => T[(i + k * 2) % T.length].term).filter((x) => x !== t.term);
+      const options = [...new Set(wrong)].slice(0, 3);
+      options.splice(i % 4, 0, t.term);
+      return { sentence: S.blank(t.def).replace(/_+/, "___"), answer: t.term, options };
+    });
+    const sentenceBuilds = T.map((t) => S.termIs(t.term, t.def).split(/\s+/).filter(Boolean))
+      .map((tiles) => (tiles.length > 8 ? tiles.slice(0, 8).map((w, k, a) => (k === a.length - 1 ? w.replace(/[.,;:]$/, "") : w)) : tiles))
+      .filter((tiles) => tiles.length >= 4)
+      .slice(0, 4)
+      .map((words, i) => {
+        const pool = T.map((t) => t.term.split(/\s+/)[0]).filter((w) => !words.some((x) => x.toLowerCase() === w.toLowerCase()));
+        return { words, distractors: [...new Set(pool)].slice(i % 2, (i % 2) + 1 + (i % 2)) };
+      });
+    const story = [0, 1, 2, 3, 4].map((i) => {
+      const t = T[i % T.length];
+      if (i % 2 === 0) return { text: S.storyPage(topic.title, t.term, t.def), question: null, options: null, answerIndex: null };
+      const wrong = [1, 2].map((k) => cap(T[(i + k) % T.length].def, 10));
+      const options = [cap(t.def, 10), ...wrong];
+      return { text: S.storyPage(topic.title, t.term, t.def), question: S.storyQuestion(t.term), options, answerIndex: 0 };
+    });
+    const spellWords: { word: string; hint: string }[] = [];
+    for (const t of T) {
+      const word = t.term.split(/\s+/).filter((w) => /^\p{L}{3,12}$/u.test(w)).sort((a, b) => b.length - a.length)[0];
+      if (!word || spellWords.some((x) => x.word.toLowerCase() === word.toLowerCase())) continue;
+      spellWords.push({ word, hint: cap(t.def, 12).split(word).join("___") });
+      if (spellWords.length === 6) break;
+    }
+    return { fillBlanks, sentenceBuilds, story, spellWords };
   }
 
   private cards(ctx: LessonContext, topic: Topic, S: Strings): CardsContent {

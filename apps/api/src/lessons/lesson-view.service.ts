@@ -25,6 +25,8 @@ export interface LessonStatusView {
   resources: { kind: ResourceKind; status: ResourceStatus; progress: number; error: string | null }[];
   translations: Translations;
   updatedAt: string;
+  /** The kit is open and the AI review is still running (its notes arrive shortly). */
+  reviewing: boolean;
 }
 
 /** Builds LessonSummary / LessonDetail views. Every lookup is scoped by teacherId. */
@@ -49,6 +51,7 @@ export class LessonViewService {
       select: {
         status: true,
         updatedAt: true,
+        totalStatements: true,
         contentLocale: true,
         translationStatus: true,
         resources: { select: { kind: true, status: true, progress: true, error: true, updatedAt: true } },
@@ -63,6 +66,10 @@ export class LessonViewService {
       resources: resources.map((r) => ({ kind: r.kind, status: r.status, progress: r.progress, error: r.error })),
       translations: parseTranslations(lesson.translationStatus, asLocale(lesson.contentLocale)),
       updatedAt: new Date(updatedAt).toISOString(),
+      reviewing:
+        (lesson.status === "READY" || lesson.status === "PARTIAL") &&
+        lesson.totalStatements === null &&
+        lesson.resources.some((r) => (r.kind === "QUIZ" || r.kind === "WORKSHEET") && r.status === "READY"),
     };
   }
 
@@ -129,6 +136,10 @@ export class LessonViewService {
         lesson.tracedStatements !== null && lesson.totalStatements !== null
           ? { traced: lesson.tracedStatements, total: lesson.totalStatements }
           : null,
+      reviewing:
+        (lesson.status === "READY" || lesson.status === "PARTIAL") &&
+        lesson.totalStatements === null &&
+        resources.some((r) => (r.kind === "QUIZ" || r.kind === "WORKSHEET") && r.status === "READY"),
       generation: {
         startedAt: started?.toISOString() ?? null,
         finishedAt: finished?.toISOString() ?? null,

@@ -202,7 +202,7 @@ describe("PlayService games and home", () => {
 
   function gameSetup() {
     const ctx = setup();
-    ctx.db.lesson.findFirst.mockResolvedValue({ titleEn: "Photosynthesis", titleAr: null, resources: [{ contentEn: gameContent, contentAr: null }] });
+    ctx.db.lesson.findFirst.mockResolvedValue({ titleEn: "Photosynthesis", titleAr: null, resources: [{ kind: "GAME", contentEn: gameContent, contentAr: null }] });
     ctx.db.gameResult.aggregate.mockResolvedValue({ _max: { stars: 0 } });
     ctx.db.xpEvent.aggregate.mockResolvedValue({ _sum: { amount: 0 } });
     ctx.db.xpEvent.count.mockResolvedValue(0);
@@ -263,7 +263,7 @@ describe("PlayService games and home", () => {
   it("odd one out rounds are sized by the lesson's oddOneOut rounds", async () => {
     const { db, service } = gameSetup();
     const round = (i: number) => ({ items: [`a${i}`, `b${i}`, `c${i}`, `d${i}`], oddIndex: i % 4, explanation: "because" });
-    db.lesson.findFirst.mockResolvedValue({ titleEn: "P", titleAr: null, resources: [{ contentEn: { ...gameContent, oddOneOut: [0, 1, 2, 3, 4].map(round) }, contentAr: null }] });
+    db.lesson.findFirst.mockResolvedValue({ titleEn: "P", titleAr: null, resources: [{ kind: "GAME", contentEn: { ...gameContent, oddOneOut: [0, 1, 2, 3, 4].map(round) }, contentAr: null }] });
     await service.submitGame("S1", { lessonId: "L1", game: "ODD_ONE_OUT", total: 40, firstTryCorrect: 40, retriedCorrect: 0, wrongTries: 0, hintsUsed: 0 }, "en");
     expect(db.gameResult.create.mock.calls[0][0].data).toMatchObject({ game: "ODD_ONE_OUT", total: 5, firstTry: 5 });
   });
@@ -303,18 +303,18 @@ describe("PlayService games and home", () => {
 
   it("lists only the templates the game content can feed for the class band, with assigned flags", async () => {
     const { db, service } = gameSetup();
-    db.lesson.findMany.mockResolvedValue([{ id: "L1", titleEn: "Photosynthesis", titleAr: null, resources: [{ contentEn: gameContent, contentAr: null }] }]);
+    db.lesson.findMany.mockResolvedValue([{ id: "L1", titleEn: "Photosynthesis", titleAr: null, resources: [{ kind: "GAME", contentEn: gameContent, contentAr: null }] }]);
     db.gameResult.groupBy.mockResolvedValue([{ lessonId: "L1", game: "MATCH", _max: { stars: 3 } }]);
     db.activitySession.findMany.mockResolvedValue([{ lessonId: "L1", game: "SORT" }]);
     const list = await service.listGames("S1", "en");
-    expect(list.map((g) => g.game)).toEqual(["SORT", "EQUATION", "MATCH", "TRUE_FALSE", "MEMORY"]); // learning-value order; no oddOneOut content, so no ODD_ONE_OUT
+    expect(list.map((g) => g.game)).toEqual(["SORT", "EQUATION", "MATCH", "TRUE_FALSE", "RUSH", "REVEAL", "LISTEN", "MEMORY"]); // learning-value order; no oddOneOut, fill-in or story content, and no quiz or spell words, so those are left out; the pairs feed RUSH, REVEAL and LISTEN
     expect(list.find((g) => g.game === "MATCH")).toMatchObject({ bestStars: 3, assigned: false });
     expect(list.find((g) => g.game === "SORT")?.assigned).toBe(true);
   });
 
   it("with a sessionId, games and the list show only what the teacher published for that session, with points", async () => {
     const { db, service } = gameSetup();
-    db.lesson.findMany.mockResolvedValue([{ id: "L1", titleEn: "Photosynthesis", titleAr: null, resources: [{ contentEn: gameContent, contentAr: null }] }]);
+    db.lesson.findMany.mockResolvedValue([{ id: "L1", titleEn: "Photosynthesis", titleAr: null, resources: [{ kind: "GAME", contentEn: gameContent, contentAr: null }] }]);
     db.gameResult.groupBy.mockResolvedValue([]);
     db.activitySession.findMany.mockResolvedValue([]);
     db.activitySession.findFirst.mockResolvedValue({ id: "SE5", lessonId: "L1", game: "SORT", games: ["SORT", "MATCH"] });

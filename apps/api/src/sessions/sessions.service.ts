@@ -2,7 +2,7 @@ import { Injectable, Optional } from "@nestjs/common";
 import { EventBus } from "../jobs/job-queue";
 import { randomInt } from "node:crypto";
 import { Prisma, type ActivitySession } from "@prisma/client";
-import { GAME_KINDS, leaderboardAllowed, splitGamePoints, type CreateSessionBody, type GameKind, type LeaderboardMode, type Locale, QuizContent, SessionActionBody, SessionTeacherView } from "@helpo/shared";
+import { CHALLENGE_LIMITS, GAME_KINDS, challengeModeAllowed, leaderboardAllowed, splitGamePoints, type ChallengeMode, type CreateSessionBody, type GameKind, type LeaderboardMode, type Locale, QuizContent, SessionActionBody, SessionTeacherView, type SessionType } from "@helpo/shared";
 import type { z } from "zod";
 import { badRequest, conflict, notFound } from "../common/problem";
 import { QUIZ_REF_SELECT, cachedQuiz, qrCache } from "../common/content-cache";
@@ -34,6 +34,17 @@ export function sessionGames(s: { games?: unknown; game?: GameKind | null }): Ga
     if (valid.length) return [...new Set(valid)];
   }
   return s.game ? [s.game] : null;
+}
+
+/** What a share creates. CHALLENGE (Live Challenge) is not in the shared SessionType yet, so it is added here. */
+export type CreateSessionInput = Omit<z.infer<typeof CreateSessionBody>, "type"> & { type: z.infer<typeof CreateSessionBody>["type"] | "CHALLENGE" };
+
+/** The Live Challenge settings of a CHALLENGE share (rounds already validated against what the lesson can play). */
+export interface ChallengeSetup {
+  rounds: GameKind[];
+  roundSeconds: number;
+  mode: ChallengeMode;
+  teams: number;
 }
 
 /** The shared actions plus open/close of a share link. */
@@ -88,7 +99,7 @@ export class SessionsService {
     throw conflict("Could not find a free join code. Try again in a moment.");
   }
 
-  async create(teacherId: string, body: z.infer<typeof CreateSessionBody>, locale: Locale, extra: { expiresInHours?: number; leaderboard?: LeaderboardMode; games?: GameKind[] } = {}): Promise<SessionTeacherView> {
+  async create(teacherId: string, body: CreateSessionInput, locale: Locale, extra: { expiresInHours?: number; leaderboard?: LeaderboardMode; games?: GameKind[]; challenge?: ChallengeSetup } = {}): Promise<SessionTeacherView> {
     const lesson = await this.prisma.lesson.findFirst({
       where: { id: body.lessonId, teacherId },
       include: { resources: { select: { kind: true, status: true } }, classRoom: { select: { band: true } } },
@@ -97,16 +108,21 @@ export class SessionsService {
     if (!lesson.approvedAt) throw conflict("Approve this kit before teaching or sharing it.");
     const ready = (kind: string) => lesson.resources.some((r) => r.kind === kind && r.status === "READY");
     if (body.type === "LIVE_QUIZ" && !ready("QUIZ")) throw badRequest("The quiz is not ready yet.");
-    if (body.type === "GAME" && !ready("GAME")) throw badRequest("The game is not ready yet.");
+    if ((body.type === "GAME" || body.type === "CHALLENGE") && !ready("GAME")) throw badRequest("The game is not ready yet.");
+    if (body.type === "CHALLENGE" && !extra.challenge?.rounds.length) throw badRequest("Pick at least one round for the challenge.");
     if (body.type === "ASSIGNMENT" && !ready("QUIZ") && !ready("GAME")) throw badRequest("Nothing is ready to assign yet.");
-    const publishedGames = body.type === "LIVE_QUIZ" ? undefined : extra.games?.length ? [...new Set(extra.games)] : undefined;
+    const band = lesson.classRoom?.band ?? "NAVIGATOR";
+    const challenge = body.type === "CHALLENGE" ? extra.challenge : undefined;
+    // children never see an individual ranking by default: Explorer classes play TEAMS
+    const mode = challenge ? challengeModeAllowed(challenge.mode, band) : undefined;
+    const publishedGames = challenge ? [...new Set(challenge.rounds)] : body.type === "LIVE_QUIZ" ? undefined : extra.games?.length ? [...new Set(extra.games)] : undefined;
     const joinCode = await this.uniqueJoinCode();
-    const live = body.type !== "LIVE_QUIZ"; // games and assignments have no lobby
+    const live = body.type === "GAME" || body.type === "ASSIGNMENT"; // games and assignments have no lobby; quizzes and challenges do
     const session = await this.prisma.activitySession.create({
       data: {
         lessonId: lesson.id,
         classId: lesson.classId,
-        type: body.type,
+        type: body.type as SessionType,
         // the teacher's published games (a share may publish 2 of 6); `game` stays the first one for older clients
         game: body.type === "GAME" ? (publishedGames?.[0] ?? body.game ?? "MATCH") : (publishedGames?.[0] ?? body.game ?? null),
         games: publishedGames ? (publishedGames as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
@@ -117,8 +133,18 @@ export class SessionsService {
         isOpen: true,
         expiresAt: new Date(Date.now() + (extra.expiresInHours ?? 24) * 3_600_000),
         // children never see an individual ranking by default: Explorer classes are held to TEAMS
-        leaderboard: leaderboardAllowed(extra.leaderboard ?? "TEAMS", lesson.classRoom?.band ?? "NAVIGATOR"),
+        leaderboard: leaderboardAllowed(mode && mode !== "TEAMS" ? "INDIVIDUAL" : (extra.leaderboard ?? "TEAMS"), band),
         dueAt: body.dueAt ? new Date(body.dueAt) : null,
+        ...(challenge && mode
+          ? {
+              rounds: publishedGames as unknown as Prisma.InputJsonValue,
+              roundSeconds: challenge.roundSeconds,
+              challengeMode: mode,
+              teamCount: Math.min(Math.max(challenge.teams, CHALLENGE_LIMITS.teams.min), CHALLENGE_LIMITS.teams.max),
+              currentRound: -1,
+              challengeStatus: "LOBBY",
+            }
+          : {}),
       },
     });
     return this.view(session, locale);
@@ -142,7 +168,7 @@ export class SessionsService {
       return this.view(await this.prisma.activitySession.update({ where: { id }, data: { namesHidden: !session.namesHidden } }), locale);
     }
     if (action === "end") {
-      return this.view(await this.prisma.activitySession.update({ where: { id }, data: { status: "ENDED", endedAt: new Date() } }), locale);
+      return this.view(await this.prisma.activitySession.update({ where: { id }, data: { status: "ENDED", endedAt: new Date(), ...(session.type === "CHALLENGE" ? { challengeStatus: "FINISHED" } : {}) } }), locale);
     }
     if (session.type !== "LIVE_QUIZ") throw badRequest("Only a live quiz can be started, stepped or revealed.");
     const count = await this.questionCount(session.lessonId);
@@ -198,7 +224,7 @@ export class SessionsService {
     return {
       id: s.id,
       lessonId: s.lessonId,
-      type: s.type,
+      type: s.type as SessionType,
       game: s.game,
       games: splitGamePoints(sessionGames(s) ?? []),
       status: s.status,

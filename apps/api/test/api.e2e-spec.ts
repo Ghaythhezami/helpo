@@ -207,6 +207,176 @@ describe("Nibras API (demo mode, real DB)", () => {
     expect((await request(base()).post(`/api/play/${session.joinCode}/submit`).set(student).send({ answers: [], durationSec: 1 })).status).toBe(409);
   });
 
+  describe("Live Challenge: a teacher-run, timed competition (and the game.v3 templates in demo mode)", () => {
+    const names = ["Sara Ahmed", "Omar Kacem", "Lina Mansour"];
+    const kids: { Cookie: string; "x-helpo-locale": string }[] = [];
+    let gameId: string;
+    let session: { id: string; joinCode: string; [k: string]: unknown };
+    const challenge = (id = session.id) => request(base()).get(`/api/sessions/${id}/challenge`).set(as(a));
+    const act = (action: string) => request(base()).post(`/api/sessions/${session.id}/challenge`).set(as(a)).send({ action });
+    const submit = (kid: number, body: object) => request(base()).post(`/api/play/challenge/${session.id}/round`).set(kids[kid]).send(body);
+    const perfect = (round: number, total = 40) => ({ round, total, firstTryCorrect: total, retriedCorrect: 0 });
+
+    it("GET /play/games/:lessonId/FILL_BLANK works in demo mode, and the derived games come with no extra AI call", async () => {
+      const lesson = (await request(base()).get(`/api/lessons/${lessonId}`).set(as(a))).body;
+      gameId = lesson.resources.find((r: { kind: string }) => r.kind === "GAME").id;
+      expect((await request(base()).post("/api/play/code/000000/join").send({ name: "Nobody" })).status).toBe(404);
+      // an assignment of the class gives the students their cookies
+      const quizSession = (await request(base()).post("/api/sessions").set(as(a)).send({ lessonId, type: "ASSIGNMENT" })).body;
+      for (const name of names) {
+        const joined = await request(base()).post(`/api/play/code/${quizSession.joinCode}/join`).send({ name });
+        expect(joined.status).toBe(200);
+        kids.push({ Cookie: ((joined.headers["set-cookie"] as unknown as string[])[0] as string).split(";")[0], "x-helpo-locale": "en" });
+      }
+      await request(base()).post(`/api/sessions/${quizSession.id}/action`).set(as(a)).send({ action: "end" });
+
+      const fill = await request(base()).get(`/api/play/games/${lessonId}/FILL_BLANK`).set(kids[0]);
+      expect(fill.status).toBe(200);
+      expect(fill.body).toMatchObject({ game: "FILL_BLANK", lessonId });
+      expect(fill.body.content.fillBlanks.length).toBeGreaterThanOrEqual(4);
+      expect(fill.body.content.fillBlanks.length).toBeLessThanOrEqual(6);
+      for (const f of fill.body.content.fillBlanks) {
+        expect(f.sentence.split("___")).toHaveLength(2);
+        expect(f.options).toContain(f.answer);
+      }
+      const bloom = await request(base()).get(`/api/play/games/${lessonId}/QUIZ_BLOOM`).set(kids[0]);
+      expect(bloom.status).toBe(200);
+      expect(bloom.body.content.quiz).toHaveLength(10);
+      expect(JSON.stringify(bloom.body.content.quiz)).not.toMatch(/"correct"|acceptedAnswers|explanation/);
+      for (const g of ["SENTENCE_BUILDER", "STORY_TRAIL", "LETTERS", "LISTEN", "REVEAL", "RUSH"]) expect((await request(base()).get(`/api/play/games/${lessonId}/${g}`).set(kids[0])).status).toBe(200);
+      const listed = (await request(base()).get("/api/play/games").set(kids[0])).body as { game: string }[];
+      expect(listed.map((g) => g.game)).toEqual(expect.arrayContaining(["FILL_BLANK", "SENTENCE_BUILDER", "STORY_TRAIL", "QUIZ_BLOOM", "RUSH", "REVEAL", "LETTERS", "LISTEN"]));
+      const result = await request(base()).post("/api/play/games/result").set(kids[0]).send({ lessonId, game: "FILL_BLANK", total: 40, firstTryCorrect: 40, retriedCorrect: 0 });
+      expect(result.status).toBe(201);
+      expect(result.body.points).toBe(100);
+    });
+
+    it("sharing validates the rounds against what the lesson can play and creates a lobby", async () => {
+      const share = (body: object) => request(base()).post(`/api/resources/${gameId}/share`).set(as(a)).send({ mode: "CHALLENGE", approveAnyway: true, ...body });
+      expect((await share({ rounds: ["SORT", "NOT_A_GAME"] })).status).toBe(400);
+      expect((await share({ rounds: ["SORT", "EQUATION", "ODD_ONE_OUT", "FILL_BLANK", "LISTEN", "RUSH", "REVEAL"] })).status).toBe(400); // at most 6
+      expect((await share({ rounds: ["SORT"], roundSeconds: 10 })).status).toBe(400); // at least 30 seconds
+      const shared = await share({ rounds: ["SORT", "FILL_BLANK"], roundSeconds: 30, challengeMode: "TEAMS", teams: 2 });
+      expect(shared.status).toBe(201);
+      session = shared.body;
+      expect(session).toMatchObject({ type: "CHALLENGE", status: "LOBBY", game: "SORT", games: [{ game: "SORT", points: 50 }, { game: "FILL_BLANK", points: 50 }] });
+      const view = (await challenge()).body;
+      expect(view).toMatchObject({ mode: "TEAMS", status: "LOBBY", currentRound: -1, roundEndsAt: null, roundSeconds: 30, joined: 0, you: null, leaderboard: [] });
+      expect(view.rounds).toEqual([{ game: "SORT", points: 50 }, { game: "FILL_BLANK", points: 50 }]);
+      expect((await request(base()).get(`/api/sessions/${session.id}/challenge`).set(as(b))).status).toBe(404);
+      expect((await request(base()).get(`/api/sessions/${session.id}/challenge`)).status).toBe(401);
+      expect((await request(base()).post(`/api/sessions/${session.id}/challenge`).set(as(b)).send({ action: "start" })).status).toBe(404);
+      expect((await act("explode")).status).toBe(400);
+      expect((await act("start")).status).toBe(409); // nobody has joined yet
+      const byCode = (await request(base()).get(`/api/join/code/${session.joinCode}`)).body;
+      expect(byCode.live).toMatchObject({ sessionId: session.id, type: "CHALLENGE" });
+    });
+
+    it("3 students join (TEAMS), the teacher starts round 1, each submits, and the leaderboard orders by team points", async () => {
+      for (const [i, name] of names.entries()) {
+        const joined = await request(base()).post(`/api/play/code/${session.joinCode}/join`).send({ name });
+        expect(joined.status).toBe(200);
+        expect(joined.body.next).toBe("challenge");
+        kids[i] = { Cookie: ((joined.headers["set-cookie"] as unknown as string[])[0] as string).split(";")[0], "x-helpo-locale": "en" };
+      }
+      const lobby = (await challenge()).body;
+      expect(lobby.joined).toBe(3);
+      expect(lobby.leaderboard.map((e: { name: string }) => e.name).sort()).toEqual(["Leaves", "Suns"]);
+      expect(JSON.stringify(lobby)).not.toMatch(/Ahmed|Kacem|Mansour/); // first name + initial only
+      const mine = (await request(base()).get(`/api/play/challenge/${session.id}`).set(kids[0])).body;
+      expect(mine).toMatchObject({ status: "LOBBY", joined: 3, you: { team: "Suns", points: 0, rank: expect.any(Number) } });
+      expect((await request(base()).get(`/api/play/challenge/${session.id}`)).status).toBe(401);
+      expect((await submit(0, perfect(0))).status).toBe(409); // not started
+      expect((await request(base()).get(`/api/play/games/${lessonId}/SORT?sessionId=${session.id}`).set(kids[0])).status).toBe(404); // no game before round 1
+
+      const started = await act("start");
+      expect(started.status).toBe(200);
+      expect(started.body).toMatchObject({ status: "ROUND", currentRound: 0, roundSeconds: 30 });
+      const left = new Date(started.body.roundEndsAt).getTime() - new Date(started.body.serverNow).getTime();
+      expect(left).toBeGreaterThan(32_000); // the 3-2-1 intro, then the full 30 s
+      expect(left).toBeLessThanOrEqual(33_000);
+      expect(new Date(started.body.roundEndsAt).getTime() - new Date(started.body.roundStartsAt).getTime()).toBe(30_000);
+      expect(started.body.lessonId).toBe(lessonId);
+      expect((await act("start")).status).toBe(409);
+      expect((await request(base()).get(`/api/play/games/${lessonId}/SORT?sessionId=${session.id}`).set(kids[0])).body).toMatchObject({ game: "SORT", pointsWeight: 50 });
+      expect((await request(base()).get(`/api/play/games/${lessonId}/FILL_BLANK?sessionId=${session.id}`).set(kids[0])).status).toBe(404); // round 2 is not open yet
+
+      // Sara (Suns) is perfect, Omar (Leaves) gets 3 of 7 first try, Lina (Suns) sits this round out
+      const sara = await submit(0, perfect(0));
+      expect(sara.status).toBe(200);
+      expect(sara.body).toMatchObject({ round: 0, alreadySubmitted: false });
+      expect(sara.body.points).toBeGreaterThan(50); // 50 base plus the speed bonus
+      expect(sara.body.points).toBeLessThanOrEqual(60);
+      const omar = await submit(1, { round: 0, total: 7, firstTryCorrect: 3, retriedCorrect: 0 });
+      expect(omar.body.points).toBeGreaterThan(20);
+      expect(omar.body.points).toBeLessThan(sara.body.points);
+
+      const dup = await submit(0, { ...perfect(0), wrongTries: 30 });
+      expect(dup.body).toMatchObject({ alreadySubmitted: true, points: sara.body.points, totalPoints: sara.body.points });
+      expect((await submit(0, perfect(1))).status).toBe(409); // wrong round
+      expect((await submit(0, { round: 0 })).status).toBe(400); // malformed
+
+      const board = (await challenge()).body;
+      expect(board.leaderboard.map((e: { name: string; points: number }) => [e.name, e.points])).toEqual([["Suns", sara.body.points], ["Leaves", omar.body.points]]);
+      expect(board.leaderboard[0]).toMatchObject({ finishedCurrentRound: false, roundsDone: 1 }); // Lina has not finished
+      expect(board.leaderboard[1]).toMatchObject({ finishedCurrentRound: true });
+      const omarView = (await request(base()).get(`/api/play/challenge/${session.id}`).set(kids[1])).body;
+      expect(omarView.you).toMatchObject({ team: "Leaves", points: omar.body.points, rank: 2 });
+    });
+
+    it("a late submission is rejected once the round has ended and the 3 second grace is over", async () => {
+      const ended = await act("endRound");
+      expect(ended.body.status).toBe("BETWEEN");
+      expect((await act("endRound")).body.status).toBe("BETWEEN"); // idempotent
+      await new Promise((r) => setTimeout(r, 3300));
+      const late = await submit(2, perfect(0)); // Lina, 3.3 s after the teacher stopped the round
+      expect(late.status).toBe(409);
+      expect(late.body.detail).toMatch(/Time is up/);
+      expect((await submit(0, perfect(0))).body.alreadySubmitted).toBe(true); // a repeat of an accepted score is still fine
+    });
+
+    it("nextRound opens round 2, then finish shows the podium", async () => {
+      expect((await act("reshuffleTeams")).status).toBe(200); // allowed between rounds
+      expect((await request(base()).get(`/api/play/challenge/${session.id}`).set(kids[0])).body.you.team).toBeTruthy();
+      const next = await act("nextRound");
+      expect(next.body).toMatchObject({ status: "ROUND", currentRound: 1 });
+      expect((await act("reshuffleTeams")).status).toBe(409); // never during a round
+      expect((await request(base()).get(`/api/play/games/${lessonId}/FILL_BLANK?sessionId=${session.id}`).set(kids[0])).status).toBe(200);
+      for (const kid of [0, 1, 2]) expect((await submit(kid, perfect(1))).status).toBe(200);
+      expect((await act("nextRound")).status).toBe(409); // end the round first
+      await act("endRound");
+      expect((await act("nextRound")).status).toBe(409); // that was the last round
+
+      const done = await act("finish");
+      expect(done.body.status).toBe("FINISHED");
+      const podium = (await challenge()).body;
+      expect(podium.status).toBe("FINISHED");
+      expect(podium.leaderboard).toHaveLength(2);
+      expect(podium.leaderboard[0].points).toBeGreaterThanOrEqual(podium.leaderboard[1].points);
+      expect(podium.leaderboard.reduce((n: number, e: { points: number }) => n + e.points, 0)).toBeGreaterThan(150); // three perfect round-2 scores alone are worth 150+
+      const total = (await request(base()).get(`/api/play/challenge/${session.id}`).set(kids[2])).body;
+      expect(total.status).toBe("FINISHED");
+      expect(total.you.points).toBeGreaterThan(50);
+      expect((await submit(0, perfect(1))).body.alreadySubmitted).toBe(true);
+      expect((await act("start")).status).toBe(409);
+      expect((await request(base()).get(`/api/sessions/${session.id}`).set(as(a))).body).toMatchObject({ type: "CHALLENGE", status: "ENDED" });
+      // a challenge is not a quiz session: it never shows in the quiz results
+      const results = (await request(base()).get(`/api/lessons/${lessonId}/results`).set(as(a))).body;
+      expect(results.sessions.some((s: { id: string }) => s.id === session.id)).toBe(false);
+    });
+
+    it("an Explorer class is held to TEAMS even when the teacher asks for an individual ranking", async () => {
+      const explorer = (await request(base()).post("/api/classes").set(as(a)).send({ name: "3A", grade: 3 })).body;
+      const made = await request(base()).post("/api/lessons").set(as(a)).send({ classId: explorer.id, title: "Plants and light", prompt: "Teach grade 3 students how plants use light." });
+      const ready = (await pollLesson(a, made.body.lessonId, (l) => ["READY", "FAILED", "PARTIAL"].includes(l.status))) as Record<string, any>;
+      expect(ready.status).toBe("READY");
+      const game = ready.resources.find((r: { kind: string }) => r.kind === "GAME");
+      const shared = await request(base()).post(`/api/resources/${game.id}/share`).set(as(a)).send({ mode: "CHALLENGE", rounds: ["FILL_BLANK", "LETTERS"], challengeMode: "INDIVIDUAL", approveAnyway: true });
+      expect(shared.status).toBe(201);
+      expect((await request(base()).get(`/api/sessions/${shared.body.id}/challenge`).set(as(a))).body.mode).toBe("TEAMS");
+    });
+  });
+
   it("edits create versions and revert restores the AI original as a new version", async () => {
     const lesson = (await request(base()).get(`/api/lessons/${lessonId}`).set(as(a))).body;
     const cards = lesson.resources.find((r: { kind: string }) => r.kind === "CARDS");

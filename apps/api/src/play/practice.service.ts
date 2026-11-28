@@ -1,11 +1,12 @@
 import { Injectable } from "@nestjs/common";
 import type { z } from "zod";
-import { playableTemplates, splitGamePoints, type GameContent, type GameKind, type Locale, type PracticeQuiz, type PracticeResult, type PracticeSubmitBody, type QuizContent, type StudentPractice } from "@helpo/shared";
+import { splitGamePoints, type GameContent, type GameKind, type Locale, type PracticeQuiz, type PracticeResult, type PracticeSubmitBody, type QuizContent, type SessionType, type StudentPractice } from "@helpo/shared";
 import { notFound } from "../common/problem";
 import { startOfDay } from "../common/time";
 import { contentOf, lessonTitle } from "../common/views";
 import { PrismaService } from "../prisma/prisma.service";
 import { sessionGames } from "../sessions/sessions.service";
+import { playableFor } from "./game-content";
 import { GamificationService } from "./gamification.service";
 import { gradeAnswer } from "./grading";
 import { DAILY_PRACTICE_XP_CAP_PER_LESSON, PRACTICE_XP_ATTEMPT, PRACTICE_XP_CORRECT, correctAnswerText, optionOrder, practiceReason, toPracticeQuestion } from "./practice";
@@ -57,13 +58,13 @@ export class PracticeService {
     return {
       className: s.classRoom.name,
       // `games` (the teacher's published games and their points) is an addition to the shared StudentPractice type
-      open: sessions.map((x) => ({ sessionId: x.id, type: x.type, joinCode: x.joinCode, lessonTitle: lessonTitle(x.lesson, locale), games: splitGamePoints(sessionGames(x) ?? []) })),
+      open: sessions.map((x) => ({ sessionId: x.id, type: x.type as SessionType, joinCode: x.joinCode, lessonTitle: lessonTitle(x.lesson, locale), games: splitGamePoints(sessionGames(x) ?? []) })),
       lessons: lessons.map((l) => {
         const quiz = l.resources.find((r) => r.kind === "QUIZ");
         const game = l.resources.find((r) => r.kind === "GAME");
         const quizContent = quiz ? contentOf<QuizContent>(quiz, locale).content : null;
         const gameContent = game ? contentOf<GameContent>(game, locale).content : null;
-        const games: GameKind[] = gameContent ? playableTemplates(gameContent, s.classRoom.band) : [];
+        const games: GameKind[] = playableFor(gameContent, quizContent, s.classRoom.band);
         return { lessonId: l.id, title: lessonTitle(l, locale), number: l.lessonNumber, quizQuestions: quizContent?.questions.length ?? 0, games, bestStars: best.get(l.id) ?? 0 };
       }),
     };

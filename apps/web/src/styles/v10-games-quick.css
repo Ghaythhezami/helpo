@@ -1,0 +1,116 @@
+/* v10-games-quick: Listen and pick, Clue reveal, Pair rush, Quiz bloom.
+   Student screens sit inside .sapp[data-band]. Logical properties only; a miss is the calm amber halo from v9. */
+
+.sapp .gq-board { position: relative; display: block; padding-block-end: 12px; }
+.sapp .gq-board .how { text-align: center; margin-block-end: 8px; }
+.sapp .gq-keys { text-align: center; margin-block: 4px 0; }
+.sapp .gq-combo .ic { color: #d9822b; }
+.sapp .gq-stars .ic { color: #e0a21b; }
+
+/* ---- Listen: the word and its play button ---- */
+.sapp .gq-stage { display: grid; justify-items: center; gap: 10px; margin-block: 8px 14px; }
+.sapp .gq-play {
+  inline-size: 72px; block-size: 72px; border-radius: 50%; border: 3px solid #d9ccff; background: #fff; color: var(--pri);
+  display: inline-grid; place-items: center; cursor: pointer;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.85), 0 12px 20px -14px rgba(91, 63, 217, 0.55);
+  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast);
+}
+.sapp .gq-play .ic { inline-size: 32px; block-size: 32px; }
+.sapp .gq-play:hover { background: #f7f2ff; }
+.sapp .gq-play:active { transform: scale(0.96); }
+.sapp .gq-play:focus-visible, .sapp .gq-opt:focus-visible, .sapp .gq-tile:focus-visible { outline: 3px solid var(--pri); outline-offset: 3px; }
+.sapp[data-band="explorer"] .gq-play { inline-size: 96px; block-size: 96px; }
+.sapp[data-band="explorer"] .gq-play .ic { inline-size: 44px; block-size: 44px; }
+.sapp .gq-word { margin: 0; font-size: 28px; font-weight: 900; text-align: center; color: var(--ink); overflow-wrap: anywhere; }
+
+/* ---- Answer buttons (Listen, Reveal, Quiz bloom) ---- */
+.sapp .gq-opts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.sapp .gq-optw { display: block; }
+.sapp .gq-opt {
+  inline-size: 100%; min-block-size: 56px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; border-radius: 20px; border: 2px solid #d9ccff; background: #fff; color: var(--ink);
+  font-size: 18px; font-weight: 800; line-height: 1.25; text-align: start; cursor: pointer;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.85), 0 12px 20px -14px rgba(91, 63, 217, 0.55);
+  transition: background-color var(--dur-fast), border-color var(--dur-fast), box-shadow var(--dur-fast);
+}
+.sapp .gq-opt .num { flex: none; inline-size: 28px; block-size: 28px; border-radius: 50%; background: #efe9ff; color: var(--pri); display: inline-grid; place-items: center; font-size: 14px; font-weight: 900; }
+.sapp .gq-opt .lab { flex: 1 1 8ch; min-inline-size: 0; overflow-wrap: anywhere; }
+.sapp .gq-opt .mark { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 800; color: var(--ink2); }
+.sapp .gq-opt:hover:not(:disabled) { background: #f7f2ff; }
+.sapp .gq-opt:disabled { cursor: default; }
+.sapp .gq-opt.not { border-style: dashed; background: #f4f1fb; color: var(--ink2); }
+.sapp .gq-opt.out { border-style: dotted; background: #f4f1fb; color: var(--ink2); opacity: 0.7; }
+.sapp .gq-opt.right { background: #dcf5e3; border-color: #97d9b0; color: var(--ink); }
+.sapp .gq-opt.locked { background: #f7f2ff; border-color: var(--pri); color: var(--ink); }
+.sapp .gq-opt.miss { animation: v9-soft-miss 0.7s var(--ease-out) both; }
+.sapp[data-band="explorer"] .gq-opt { min-block-size: 76px; font-size: 22px; padding-inline-end: 76px; }
+.sapp[data-band="explorer"] .gq-opts .tw .ra { position: absolute; inset-block-start: 6px; inset-inline-end: 6px; inline-size: 64px; block-size: 64px; min-block-size: 64px; min-inline-size: 64px; }
+
+/* ---- Reveal: clue cards ---- */
+.sapp .gq-clues { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; max-block-size: 34dvh; overflow-y: auto; }
+.sapp .gq-clue { display: grid; gap: 2px; padding: 10px 14px; border-radius: 18px; background: #f7f2ff; border: 2px solid #e4dbff; animation: v9-rise var(--dur-base) var(--ease-out) both; }
+.sapp .gq-clue .n { font-size: 13px; font-weight: 800; color: var(--ink2); }
+.sapp .gq-clue .tx { font-size: 18px; font-weight: 800; color: var(--ink); overflow-wrap: anywhere; }
+.sapp .gq-clue.full { background: #fff; border-color: #d9ccff; }
+.sapp .gq-clue.extra { display: flex; align-items: center; gap: 8px; background: #fffaf0; border-color: #f3e2b3; }
+.sapp .gq-clue .ra { justify-self: start; }
+.sapp[data-band="explorer"] .gq-clue .tx { font-size: 22px; }
+
+/* ---- Rush: two columns ---- */
+.sapp .gq-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.sapp .gq-col { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; align-content: start; }
+.sapp .gq-tile {
+  inline-size: 100%; min-block-size: 56px; display: flex; align-items: center; justify-content: center; padding: 8px 12px;
+  border-radius: 18px; border: 2px solid #c3b5f2; background: #fff; color: var(--ink); font-size: 17px; font-weight: 800; line-height: 1.25; text-align: center; cursor: pointer;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.85), 0 10px 18px -14px rgba(91, 63, 217, 0.55);
+  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast), border-color var(--dur-fast);
+}
+.sapp .gq-tile > span { overflow-wrap: anywhere; }
+.sapp .gq-tile:hover { background: #f7f2ff; }
+.sapp .gq-tile.sel { border-color: var(--pri); background: #efe9ff; box-shadow: 0 0 0 4px #d9ccff; transform: scale(1.02); }
+.sapp .gq-tile.hint { border-color: #e0a21b; background: #fffaf0; }
+.sapp .gq-tile.miss { animation: v9-soft-miss 0.7s var(--ease-out) both; }
+.sapp .gq-in { animation: v9-rise var(--dur-base) var(--ease-out) both; }
+.sapp[data-band="explorer"] .gq-tile { min-block-size: 76px; font-size: 20px; padding-inline-end: 76px; }
+.sapp[data-band="explorer"] .gq-col .tw .ra { position: absolute; inset-block-start: 6px; inset-inline-end: 6px; inline-size: 64px; block-size: 64px; min-block-size: 64px; min-inline-size: 64px; }
+
+/* ---- Quiz bloom ---- */
+.sapp .gq-q { text-align: start; margin-block: 8px 12px; display: flex; gap: 8px; align-items: flex-start; }
+.sapp .gq-q .ic { flex: none; color: var(--pri); margin-block-start: 4px; }
+.sapp .gq-wait { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.sapp .gq-wait .spin { animation: gq-spin 1s linear infinite; }
+@keyframes gq-spin { to { transform: rotate(360deg); } }
+.sapp .gq-err { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 14px; border-radius: 18px; background: #fffaf0; border: 2px solid #f3e2b3; font-weight: 800; }
+.sapp .gq-rh { margin: 0 0 8px; font-size: 20px; text-align: center; }
+.sapp .gq-review { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 10px; max-block-size: calc(100dvh - 330px); min-block-size: 120px; overflow-y: auto; }
+.sapp .gq-rv { display: grid; gap: 4px; justify-items: start; padding: 10px 14px; border-radius: 18px; border: 2px solid #e4dbff; background: #fff; }
+.sapp .gq-rv.ok { background: #f1fbf4; border-color: #97d9b0; }
+.sapp .gq-rv.no { background: #fffaf0; border-color: #f3e2b3; }
+
+/* ---- Small screens: fit with no page scroll ---- */
+@media (max-width: 560px) {
+  .sapp .gq-opts { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .sapp .gq-opt { font-size: 16px; min-block-size: 48px; padding-block: 6px; }
+  .sapp[data-band="explorer"] .gq-opt { min-block-size: 72px; font-size: 19px; }
+  .sapp .gq-word { font-size: 24px; }
+  .sapp .gq-play { inline-size: 56px; block-size: 56px; }
+  .sapp .gq-cols { gap: 8px; }
+  .sapp .gq-tile { font-size: 15px; padding: 6px 8px; }
+  .sapp[data-band="explorer"] .gq-tile { font-size: 17px; padding-inline-end: 72px; }
+  .sapp .gq-board { max-block-size: calc(100dvh - 200px); overflow-y: auto; }
+  .sapp .gq-clues { max-block-size: 26dvh; }
+}
+@media (max-height: 760px) {
+  .sapp .gq-board { max-block-size: calc(100dvh - 190px); overflow-y: auto; }
+  .sapp .gq-keys { display: none; }
+}
+
+/* ---- Reduced motion: opacity only, a still amber ring for a miss ---- */
+@media (prefers-reduced-motion: reduce) {
+  .sapp .gq-opt.miss, .sapp .gq-tile.miss { animation: none; box-shadow: 0 0 0 4px rgba(253, 228, 163, 0.95); }
+  .sapp .gq-clue, .sapp .gq-in { animation-name: gq-fade; animation-duration: var(--dur-base); }
+  .sapp .gq-tile.sel { transform: none; }
+  .sapp .gq-wait .spin { animation: none; }
+  .sapp .gq-play, .sapp .gq-opt, .sapp .gq-tile { transition-duration: 0s; }
+}
+@keyframes gq-fade { from { opacity: 0; } to { opacity: 1; } }

@@ -46,7 +46,7 @@ export const BlueprintSchema = z.object({
   relations: z.array(z.object({ left: z.string(), right: z.string() })).describe("Pairs for matching"),
   commonMisconceptions: z.array(z.string()).describe("At most 5"),
   difficulty: z.enum(["easy", "medium", "hard"]),
-  suggestedGameType: z.enum(["matching", "sorting", "memory", "sequence", "truefalse_rush", "odd_one_out"]),
+  suggestedGameType: z.enum(["matching", "sorting", "memory", "sequence", "truefalse_rush", "odd_one_out", "fill_blank", "sentence_builder", "story_trail", "letters", "listen", "reveal", "rush", "quiz_bloom"]),
 });
 export type Blueprint = z.infer<typeof BlueprintSchema>;
 /** @deprecated use BlueprintSchema */
@@ -149,7 +149,7 @@ export type Question = z.infer<typeof QuestionSchema>;
  * spec feeds every compatible template (GAME_TEMPLATES / playableTemplates) with no further AI calls.
  */
 export const GameContentSchema = z.object({
-  type: z.enum(["matching", "sorting", "memory", "sequence", "truefalse_rush", "odd_one_out"]),
+  type: z.enum(["matching", "sorting", "memory", "sequence", "truefalse_rush", "odd_one_out", "fill_blank", "sentence_builder", "story_trail", "letters", "listen", "reveal", "rush", "quiz_bloom"]),
   title: z.string(),
   instructions: z.string(),
   timeLimitSec: z.number().int().nullable(),
@@ -161,6 +161,14 @@ export const GameContentSchema = z.object({
   statements: z.array(z.object({ text: z.string(), isTrue: z.boolean(), explanation: z.string() })).describe("truefalse_rush: 6 to 10"),
   oddOneOut: z.array(z.object({ items: z.array(z.string()), oddIndex: z.number().int(), explanation: z.string() }))
     .describe("odd_one_out: 4 to 6 rounds of exactly 4 items; oddIndex points at the item that does not belong; explanation says why"),
+  fillBlanks: z.array(z.object({ sentence: z.string(), answer: z.string(), options: z.array(z.string()) }))
+    .describe("fill_blank: 4 to 6 lesson sentences with ___ where one key word was removed; answer is that word; options are 3 or 4 words including the answer"),
+  sentenceBuilds: z.array(z.object({ words: z.array(z.string()), distractors: z.array(z.string()) }))
+    .describe("sentence_builder: 3 to 5 short true sentences from the lesson split into 4 to 8 word tiles in the correct order, plus 1 or 2 distractor words"),
+  story: z.array(z.object({ text: z.string(), question: z.string().nullable(), options: z.array(z.string()).nullable(), answerIndex: z.number().int().nullable() }))
+    .describe("story_trail: 4 to 6 short story pages (2 or 3 sentences each) that teach the lesson through a character; every other page has a checkpoint question with 3 options"),
+  spellWords: z.array(z.object({ word: z.string(), hint: z.string() }))
+    .describe("letters: 4 to 6 key single words (3 to 12 letters, no spaces) with a one-line hint"),
 });
 export type GameContent = z.infer<typeof GameContentSchema>;
 
@@ -272,10 +280,15 @@ export const GenerateBody = z.object({
 
 /** POST /resources/:id/share → session with code, link and QR. */
 export const ShareBody = z.object({
-  mode: z.enum(["LIVE_QUIZ", "GAME", "ASSIGNMENT"]),
-  game: z.enum(["MATCH", "SORT", "EQUATION", "MEMORY", "TRUE_FALSE", "ODD_ONE_OUT"]).optional(),
+  mode: z.enum(["LIVE_QUIZ", "GAME", "ASSIGNMENT", "CHALLENGE"]),
+  /** CHALLENGE only: the rounds in order, the round length and how students compete. */
+  rounds: z.array(z.enum(["MATCH", "SORT", "EQUATION", "MEMORY", "TRUE_FALSE", "ODD_ONE_OUT", "FILL_BLANK", "SENTENCE_BUILDER", "STORY_TRAIL", "LETTERS", "LISTEN", "REVEAL", "RUSH", "QUIZ_BLOOM"])).min(1).max(6).optional(),
+  roundSeconds: z.number().int().min(30).max(600).default(120),
+  challengeMode: z.enum(["INDIVIDUAL", "TEAMS", "DUEL"]).default("TEAMS"),
+  teams: z.number().int().min(2).max(6).default(4),
+  game: z.enum(["MATCH", "SORT", "EQUATION", "MEMORY", "TRUE_FALSE", "ODD_ONE_OUT", "FILL_BLANK", "SENTENCE_BUILDER", "STORY_TRAIL", "LETTERS", "LISTEN", "REVEAL", "RUSH", "QUIZ_BLOOM"]).optional(),
   /** Games the teacher publishes with this share (e.g. 2 of 6 when there are 10 minutes). Points are split among them. */
-  games: z.array(z.enum(["MATCH", "SORT", "EQUATION", "MEMORY", "TRUE_FALSE", "ODD_ONE_OUT"])).min(1).max(6).optional(),
+  games: z.array(z.enum(["MATCH", "SORT", "EQUATION", "MEMORY", "TRUE_FALSE", "ODD_ONE_OUT", "FILL_BLANK", "SENTENCE_BUILDER", "STORY_TRAIL", "LETTERS", "LISTEN", "REVEAL", "RUSH", "QUIZ_BLOOM"])).min(1).max(6).optional(),
   dueAt: z.string().datetime().optional(),
   expiresInHours: z.number().int().min(1).max(24 * 14).default(24),
   leaderboard: z.enum(["OFF", "TEAMS", "INDIVIDUAL"]).default("TEAMS"),
@@ -319,8 +332,8 @@ export const ResolveCheckBody = z.object({
 
 export const CreateSessionBody = z.object({
   lessonId: z.string().min(1),
-  type: z.enum(["LIVE_QUIZ", "GAME", "ASSIGNMENT"]),
-  game: z.enum(["MATCH", "SORT", "EQUATION", "MEMORY", "TRUE_FALSE", "ODD_ONE_OUT"]).optional(),
+  type: z.enum(["LIVE_QUIZ", "GAME", "ASSIGNMENT", "CHALLENGE"]),
+  game: z.enum(["MATCH", "SORT", "EQUATION", "MEMORY", "TRUE_FALSE", "ODD_ONE_OUT", "FILL_BLANK", "SENTENCE_BUILDER", "STORY_TRAIL", "LETTERS", "LISTEN", "REVEAL", "RUSH", "QUIZ_BLOOM"]).optional(),
   dueAt: z.string().datetime().optional(),
   namesHidden: z.boolean().default(true),
 });
@@ -344,7 +357,7 @@ export const AnswerBody = z.object({
 export const GameResultBody = z.object({
   lessonId: z.string().min(1),
   sessionId: z.string().optional(),
-  game: z.enum(["MATCH", "SORT", "EQUATION", "MEMORY", "TRUE_FALSE", "ODD_ONE_OUT"]),
+  game: z.enum(["MATCH", "SORT", "EQUATION", "MEMORY", "TRUE_FALSE", "ODD_ONE_OUT", "FILL_BLANK", "SENTENCE_BUILDER", "STORY_TRAIL", "LETTERS", "LISTEN", "REVEAL", "RUSH", "QUIZ_BLOOM"]),
   total: z.number().int().min(1).max(40),
   firstTryCorrect: z.number().int().min(0).max(40),
   retriedCorrect: z.number().int().min(0).max(40),
@@ -374,3 +387,16 @@ export const DemoLoginBody = z.object({ account: z.enum(["teacher", "student", "
 
 /** POST /api/play/practice/:lessonId/quiz body: same answer shape as a self-paced submit. */
 export const PracticeSubmitBody = PlaySubmitBody;
+
+/** POST /play/challenge/:sessionId/round: a student's result for the current round (scored on the server). */
+export const ChallengeRoundBody = z.object({
+  round: z.number().int().min(0).max(5),
+  total: z.number().int().min(1).max(40),
+  firstTryCorrect: z.number().int().min(0).max(40),
+  retriedCorrect: z.number().int().min(0).max(40),
+  wrongTries: z.number().int().min(0).max(200).default(0),
+  hintsUsed: z.number().int().min(0).max(40).default(0),
+});
+
+/** Teacher controls for a running challenge. */
+export const ChallengeActionBody = z.object({ action: z.enum(["start", "nextRound", "endRound", "finish", "reshuffleTeams"]) });

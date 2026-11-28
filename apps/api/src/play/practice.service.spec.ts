@@ -69,7 +69,8 @@ describe("PracticeService.list", () => {
     ]);
     expect(out.lessons).toHaveLength(3);
     expect(out.lessons[0]).toMatchObject({ lessonId: "L1", title: "Photosynthesis", number: 1, quizQuestions: 4, bestStars: 2 });
-    expect([...out.lessons[0].games].sort()).toEqual(["EQUATION", "MATCH", "MEMORY", "SORT", "TRUE_FALSE"]);
+    // the pairs also feed LISTEN, REVEAL and RUSH, and the 4-question quiz feeds QUIZ_BLOOM (no AI call for any of them)
+    expect([...out.lessons[0].games].sort()).toEqual(["EQUATION", "LISTEN", "MATCH", "MEMORY", "QUIZ_BLOOM", "REVEAL", "RUSH", "SORT", "TRUE_FALSE"]);
     expect(out.lessons[1]).toMatchObject({ lessonId: "L2", number: null, quizQuestions: 4, games: [], bestStars: 0 });
     expect(out.lessons[2]).toMatchObject({ lessonId: "L3", quizQuestions: 0, games: [] });
   });

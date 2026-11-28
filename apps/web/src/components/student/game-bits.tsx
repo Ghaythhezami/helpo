@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { POINTS_PER_HINT } from "@helpo/shared";
+import { POINTS_PER_HINT, type Band } from "@helpo/shared";
 import { ArrowLeft, Check, Clock, Lightbulb, Pause, RotateCcw } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,21 @@ import { livePoints, type GameResult } from "@/lib/games/result";
 import { SPRING } from "@/lib/motion";
 import { ReadAloud } from "./read-aloud";
 
+/** A quiz question for Quiz bloom. `correctIndex` is absent when the server does not reveal answers (then `gradeQuiz` grades). */
+export interface BloomQuestion {
+  id: string;
+  prompt: string;
+  options: string[];
+  correctIndex?: number | null;
+  explanation?: string;
+}
+export interface BloomReview {
+  questionId: string;
+  correct: boolean;
+  explanation: string;
+  correctAnswer: string;
+}
+
 export interface GameProps {
   content: import("@helpo/shared").GameContent;
   seed: string;
@@ -20,6 +35,29 @@ export interface GameProps {
   sound: boolean;
   onFinish: (result: GameResult) => void;
   busy?: boolean;
+  /** The student's age band: picks the level (Explorer: no clocks, free hints; Navigator: gentle clocks; Studio: tight clocks). Default NAVIGATOR. */
+  band?: Band;
+  /** True_false only: show the clock. */
+  timed?: boolean;
+  /** Quiz bloom: the lesson quiz without (necessarily) its answers. */
+  quiz?: BloomQuestion[];
+  /** Quiz bloom: grades all answers on the server (practice quiz endpoint) when `quiz` has no `correctIndex`. */
+  gradeQuiz?: (answers: { questionId: string; optionIndex: number }[]) => Promise<BloomReview[]>;
+  /** Live challenge: the game runs inside a timed round (no back link, no pause, no personal-best talk). */
+  challenge?: boolean;
+}
+
+/** Live challenge hosts listen here for the game's running result, so a round can be posted when the clock runs out. */
+export const ProgressSink = createContext<((result: GameResult) => void) | null>(null);
+
+/** Every game calls this with its current result (same function it passes to PointChips). Cheap: it only reports changes. */
+export function useReportProgress(result: GameResult): void {
+  const sink = useContext(ProgressSink);
+  const key = `${result.total}|${result.firstTryCorrect}|${result.retriedCorrect}|${result.wrongTries}|${result.hintsUsed}`;
+  useEffect(() => {
+    sink?.(result);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` captures every field of `result`
+  }, [sink, key]);
 }
 
 export function GameBar({

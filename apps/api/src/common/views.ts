@@ -15,6 +15,7 @@ import {
   type Translations,
 } from "@helpo/shared";
 import { z } from "zod";
+import { withGameDefaults } from "../ai/content";
 import { pickJson, pickText } from "./i18n";
 
 export function toClassSummary(
@@ -80,6 +81,8 @@ export function toResourceView(r: Resource, locale: Locale, lessonTranslations: 
   const picked = contentOf<ResourceView["content"]>(r, locale);
   // slides saved before slides.v2 get the new fields (null) and their text lifted into them
   if (r.kind === "SLIDES") picked.content = migrateSlides(picked.content);
+  // games saved before game.v3 have none of the newer arrays: read them as empty
+  if (r.kind === "GAME") picked.content = withGameDefaults(picked.content);
   const state = (has: boolean, l: Locale) => (has ? "ready" : lessonTranslations[l] === "working" ? "working" : "missing");
   return {
     id: r.id,

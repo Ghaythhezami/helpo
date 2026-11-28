@@ -1,5 +1,6 @@
 import { GAME_KINDS, playableTemplates, type Band, type GameContent, type GameKind, type PracticeQuiz, type PracticeResult, type QuizContent } from "@helpo/shared";
 import type { SelfQuestion } from "@/components/student/question-body";
+import type { BloomQuestion } from "@/components/student/game-bits";
 import { shuffleSeeded } from "./games/shuffle";
 import type { SelfPacedAnswer } from "./self-paced";
 
@@ -73,9 +74,50 @@ export function gradeLocally(content: QuizContent, answers: SelfPacedAnswer[]): 
 }
 
 /** Every game template the lesson's content can feed, whatever the class band (a teacher previews them all). */
-export function previewGames(content: GameContent | null | undefined): GameKind[] {
+export function previewGames(content: GameContent | null | undefined, quiz?: QuizContent | null): GameKind[] {
+  return playableFor(content, quiz);
+}
+
+/** Quiz bloom takes multiple-choice and true/false questions only (up to 10), with or without their answers. */
+export function bloomQuestions(questions: { id: string; type: string; prompt: string; options: string[] | null; correctIndex?: number | null; explanation?: string }[]): BloomQuestion[] {
+  return questions
+    .filter((q) => (q.type === "mcq" || q.type === "tf") && (q.options?.length ?? 0) >= 2)
+    .slice(0, 10)
+    .map((q) => ({ id: q.id, prompt: q.prompt, options: q.options as string[], correctIndex: q.correctIndex, explanation: q.explanation }));
+}
+
+/** The teacher's own quiz for Quiz bloom (answers known, so feedback is instant). */
+export function bloomFromQuiz(content: QuizContent): BloomQuestion[] {
+  return bloomQuestions(
+    content.questions.map((q) => ({
+      id: q.id,
+      type: q.type,
+      prompt: q.prompt,
+      options: q.options ? q.options.map((o) => o.text) : null,
+      correctIndex: q.options ? q.options.findIndex((o) => o.correct) : null,
+      explanation: q.explanation,
+    })),
+  );
+}
+
+/** Words for Letter bloom when the content has no spellWords: single words (3 to 12 letters) from the pairs, hinted by their partner. */
+export function spellWordsFromPairs(pairs: { left: string; right: string }[]): { word: string; hint: string }[] {
+  return pairs.filter((p) => /^\p{L}{3,12}$/u.test(p.left.trim())).map((p) => ({ word: p.left.trim(), hint: p.right }));
+}
+
+/**
+ * Every game template this lesson can feed. `quiz` is the lesson's quiz (Quiz bloom reads it); Letter bloom falls back to
+ * single-word vocabulary. Every band for a teacher preview; pass `band` to filter like a student would.
+ */
+export function playableFor(content: GameContent | null | undefined, quiz: QuizContent | null | undefined, band?: Band): GameKind[] {
   if (!content) return [];
-  const bands: Band[] = ["EXPLORER", "NAVIGATOR", "STUDIO"];
-  const found = new Set(bands.flatMap((b) => playableTemplates({ ...content, statements: content.statements ?? [] }, b)));
+  const bands: Band[] = band ? [band] : ["EXPLORER", "NAVIGATOR", "STUDIO"];
+  const merged = {
+    ...content,
+    statements: content.statements ?? [],
+    spellWords: content.spellWords?.length ? content.spellWords : spellWordsFromPairs(content.pairs ?? []),
+    quiz: quiz ? bloomFromQuiz(quiz) : [],
+  };
+  const found = new Set(bands.flatMap((b) => playableTemplates(merged, b)));
   return GAME_KINDS.filter((k) => found.has(k));
 }

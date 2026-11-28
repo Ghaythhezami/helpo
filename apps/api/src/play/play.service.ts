@@ -8,11 +8,11 @@ import {
   levelForXp,
   gamePoints,
   levelTitle,
-  playableTemplates,
   scoreGame,
   splitGamePoints,
   type AvatarBody,
-  type GameContent,
+  type Band,
+  type SessionType,
   type GameKind,
   type GameResultBody,
   type GameResultView,
@@ -29,11 +29,12 @@ import { badRequest, conflict, notFound } from "../common/problem";
 import { asLocale } from "../common/i18n";
 import { schoolDay, startOfDay, startOfIsoWeek } from "../common/time";
 import { QUIZ_REF_SELECT, cachedQuiz, type QuizRef } from "../common/content-cache";
-import { contentOf, lessonTitle, toClassSettings } from "../common/views";
+import { lessonTitle, toClassSettings } from "../common/views";
 import { classWeekXp } from "../common/xp";
 import { PrismaService } from "../prisma/prisma.service";
 import { DAILY_GAME_XP_CAP, badgeForGame, correctIndex, firstAnswerXp, gradeAnswer, neverGivesUpEarned, retryXpDelta, studentType, stripForStudent, unlockedAvatar, type StudentQuestion } from "./grading";
 import { sessionGames } from "../sessions/sessions.service";
+import { bundleOf, gameRoundSize, playableFor, servedGame, type ServedGame } from "./game-content";
 import { GamificationService } from "./gamification.service";
 
 /** A session with what the student screens need from its lesson: the title and the key of the quiz content. */
@@ -116,7 +117,7 @@ export class PlayService {
       ],
       badges: (Object.keys(BADGES) as BadgeKey[]).map((key) => ({ key, name: BADGES[key].name, howToEarn: BADGES[key].howToEarn, earned: earned.has(key) })),
       classGoal: { goalXp: s.classRoom.weeklyGoalXp, earnedXp },
-      live: live ? { sessionId: live.id, type: live.type, game: live.game, lessonTitle: lessonTitle(live.lesson, locale) } : null,
+      live: live ? { sessionId: live.id, type: live.type as SessionType, game: live.game, lessonTitle: lessonTitle(live.lesson, locale) } : null,
       journey,
       avatar: { items: s.avatarItems, background: s.avatarBackground, unlocked: unlockedAvatar(level.level) },
       settings: toClassSettings(s.classRoom),
@@ -349,27 +350,32 @@ export class PlayService {
 
   /**
    * The session a student plays games in: their class, not ended. Returns its published games (null = unrestricted).
+   * `split` is the points split of ALL its games (a challenge shows only the rounds reached so far, but weighs them all).
    * 404 for another class's session, so an id guess reveals nothing.
    */
-  private async gameSession(student: Student, sessionId: string): Promise<{ id: string; lessonId: string; games: GameKind[] | null }> {
+  private async gameSession(student: Student, sessionId: string): Promise<{ id: string; lessonId: string; games: GameKind[] | null; split: GameKind[] | null }> {
     const session = await this.prisma.activitySession.findFirst({
-      where: { id: sessionId, classId: student.classId, type: { in: ["GAME", "ASSIGNMENT"] }, status: { not: "ENDED" } },
-      select: { id: true, lessonId: true, game: true, games: true },
+      where: { id: sessionId, classId: student.classId, type: { in: ["GAME", "ASSIGNMENT", "CHALLENGE"] }, status: { not: "ENDED" } },
+      select: { id: true, lessonId: true, type: true, game: true, games: true, currentRound: true },
     });
     if (!session) throw notFound("Session");
-    return { id: session.id, lessonId: session.lessonId, games: sessionGames(session) };
+    const all = sessionGames(session);
+    // a challenge only opens the games of the rounds reached so far: none in the lobby, so a future round cannot be read ahead
+    const games = session.type === "CHALLENGE" ? (all ?? []).slice(0, Math.max(0, session.currentRound + 1)) : all;
+    return { id: session.id, lessonId: session.lessonId, games, split: all };
   }
 
   /** GET /play/games[?sessionId=]: with a sessionId only that session's lesson and its published games. */
   async listGames(studentId: string, locale: Locale, sessionId?: string): Promise<{ lessonId: string; lessonTitle: string; game: GameKind; bestStars: number; assigned: boolean; points?: number }[]> {
     const s = await this.student(studentId);
     const scoped = sessionId ? await this.gameSession(s, sessionId) : null;
-    const split = scoped?.games ? new Map(splitGamePoints(scoped.games).map((g) => [g.game, g.points])) : null;
+    const split = scoped?.split ? new Map(splitGamePoints(scoped.split).map((g) => [g.game, g.points])) : null;
+    const visible = scoped?.games ? new Set(scoped.games) : null;
     const [lessons, bests, open] = await Promise.all([
       this.prisma.lesson.findMany({
         where: { classId: s.classId, status: { in: ["READY", "PARTIAL"] }, approvedAt: { not: null }, ...(scoped ? { id: scoped.lessonId } : {}), resources: { some: { kind: "GAME", status: "READY" } } },
         orderBy: [{ lessonNumber: "asc" }, { createdAt: "asc" }],
-        select: { id: true, titleEn: true, titleAr: true, resources: { where: { kind: "GAME", status: "READY" }, select: { contentEn: true, contentAr: true } } },
+        select: { id: true, titleEn: true, titleAr: true, resources: { where: { kind: { in: ["GAME", "QUIZ"] }, status: "READY" }, select: { kind: true, contentEn: true, contentAr: true } } },
       }),
       this.prisma.gameResult.groupBy({ by: ["lessonId", "game"], where: { studentId }, _max: { stars: true } }),
       this.prisma.activitySession.findMany({ where: { classId: s.classId, status: { not: "ENDED" }, type: { in: ["GAME", "ASSIGNMENT"] } }, select: { lessonId: true, game: true, games: true } }),
@@ -377,9 +383,9 @@ export class PlayService {
     const best = new Map(bests.map((b) => [`${b.lessonId}:${b.game}`, b._max.stars ?? 0]));
     // Only templates the lesson's game content can feed, that suit the class band and, in a session, that the teacher published.
     return lessons.flatMap((l) => {
-      const content = l.resources[0] ? contentOf<GameContent>(l.resources[0], locale).content : null;
-      const playable = content ? playableTemplates(content, s.classRoom.band) : [];
-      return GAME_KINDS.filter((g) => playable.includes(g) && (!split || split.has(g))).map((game) => ({
+      const { game, quiz } = bundleOf(l.resources, locale);
+      const playable = playableFor(game, quiz, s.classRoom.band);
+      return GAME_KINDS.filter((g) => playable.includes(g) && (!split || split.has(g)) && (!visible || visible.has(g))).map((game) => ({
         lessonId: l.id,
         lessonTitle: lessonTitle(l, locale),
         game,
@@ -390,15 +396,14 @@ export class PlayService {
     });
   }
 
-  private async gameFor(student: Student, lessonId: string, locale: Locale): Promise<{ title: string; content: GameContent }> {
+  private async gameFor(student: Student & { classRoom: { band: Band } }, lessonId: string, locale: Locale): Promise<{ title: string; content: ServedGame; playable: GameKind[] }> {
     const lesson = await this.prisma.lesson.findFirst({
       where: { id: lessonId, classId: student.classId, status: { in: ["READY", "PARTIAL"] }, approvedAt: { not: null } },
-      select: { titleEn: true, titleAr: true, resources: { where: { kind: "GAME", status: "READY" }, select: { contentEn: true, contentAr: true } } },
+      select: { titleEn: true, titleAr: true, resources: { where: { kind: { in: ["GAME", "QUIZ"] }, status: "READY" }, select: { kind: true, contentEn: true, contentAr: true } } },
     });
-    const res = lesson?.resources[0];
-    const content = res ? contentOf<GameContent>(res, locale).content : null;
-    if (!lesson || !content) throw notFound("Game");
-    return { title: lessonTitle(lesson, locale), content };
+    const { game, quiz } = lesson ? bundleOf(lesson.resources, locale) : { game: null, quiz: null };
+    if (!lesson || !game) throw notFound("Game");
+    return { title: lessonTitle(lesson, locale), content: servedGame(game, quiz, `${student.id}:${lessonId}`), playable: playableFor(game, quiz, student.classRoom.band) };
   }
 
   /** GET /play/games/:lessonId/:game[?sessionId=]: with a sessionId the game must be one the teacher published. */
@@ -406,18 +411,19 @@ export class PlayService {
     if (!GAME_KINDS.includes(game as GameKind)) throw notFound("Game");
     const s = await this.student(studentId);
     const weight = sessionId ? await this.weightFor(s, sessionId, lessonId, game as GameKind) : 100;
-    const { title, content } = await this.gameFor(s, lessonId, locale);
+    const { title, content, playable } = await this.gameFor(s, lessonId, locale);
+    if (!playable.includes(game as GameKind)) throw notFound("Game"); // this lesson cannot feed that template
     const best = await this.prisma.gameResult.aggregate({ where: { studentId, lessonId, game: game as GameKind }, _max: { stars: true } });
-    return { lessonId, lessonTitle: title, game: game as GameKind, content, bestStars: best._max?.stars ?? 0, pointsWeight: weight };
+    return { lessonId, lessonTitle: title, game: game as GameKind, content, bestStars: best._max?.stars ?? 0, pointsWeight: weight } as StudentGame & { pointsWeight: number };
   }
 
   /** What a game is worth: its share of the 100 points when the session published a list, else the whole 100. */
   private async weightFor(student: Student, sessionId: string, lessonId: string, game: GameKind): Promise<number> {
     const session = await this.gameSession(student, sessionId);
     if (session.lessonId !== lessonId) throw notFound("Game");
-    if (!session.games) return 100;
-    const share = splitGamePoints(session.games).find((g) => g.game === game);
-    if (!share) throw notFound("Game"); // not published with this share
+    if (!session.split) return 100;
+    const share = splitGamePoints(session.split).find((g) => g.game === game);
+    if (!share || (session.games && !session.games.includes(game))) throw notFound("Game"); // not published, or a round not reached yet
     return share.points;
   }
 
@@ -481,19 +487,4 @@ export class PlayService {
 }
 
 
-/** How many items one round of a game has, read from the lesson's game content (the client only reports counts). */
-export function gameRoundSize(game: GameKind, content: GameContent): number {
-  switch (game) {
-    case "MATCH":
-    case "MEMORY":
-      return content.pairs.length;
-    case "SORT":
-      return content.sortItems.length;
-    case "TRUE_FALSE":
-      return content.statements.length;
-    case "ODD_ONE_OUT":
-      return content.oddOneOut?.length ?? 0;
-    case "EQUATION":
-      return content.equationTiles.length;
-  }
-}
+export { gameRoundSize } from "./game-content";

@@ -389,7 +389,7 @@ function WorkspaceBody({ lesson }: { lesson: LessonDetail }) {
 
       <h2><Highlighter className="ic" aria-hidden="true" /> {t("check.aside")} <span className="muted small">({open.length})</span></h2>
       {lesson.checks.length === 0 ? (
-        <p className="muted small">{t("check.none.text")}</p>
+        <p className="muted small" role="status" aria-live="polite">{lesson.reviewing ? t("check.reviewing") : t("check.none.text")}</p>
       ) : (
         lesson.checks
           .filter((c) => c.resource === tab || c.status === "OPEN")

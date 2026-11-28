@@ -1,12 +1,13 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Res, UseGuards } from "@nestjs/common";
 import type { Response } from "express";
-import { AnswerBody, AvatarBody, CodeJoinBody, PlaySubmitBody, GameResultBody, PracticeSubmitBody, UpdateLocaleBody, type Locale } from "@helpo/shared";
+import { AnswerBody, AvatarBody, ChallengeRoundBody, CodeJoinBody, PlaySubmitBody, GameResultBody, PracticeSubmitBody, UpdateLocaleBody, type Locale } from "@helpo/shared";
 import type { z } from "zod";
 import { CurrentStudent, StudentGuard, type StudentContext } from "../auth/student.guard";
 import { ReqLocale } from "../common/i18n";
 import { RateLimit } from "../common/rate-limit";
 import { STUDENT_COOKIE, STUDENT_COOKIE_TTL_SECONDS, signStudentToken, studentCookieOptions } from "../common/student-cookie";
 import { ZodValidationPipe } from "../common/zod.pipe";
+import { ChallengeService } from "../challenge/challenge.service";
 import { JoinService } from "../join/join.service";
 import { PlayService } from "./play.service";
 import { PracticeService } from "./practice.service";
@@ -17,6 +18,7 @@ export class PlayController {
     private readonly play: PlayService,
     private readonly join: JoinService,
     private readonly practice: PracticeService,
+    private readonly challenge: ChallengeService,
   ) {}
 
   /** Share by code: which class and activity a code opens. Public, child-safe. */
@@ -103,6 +105,22 @@ export class PlayController {
   @RateLimit("answers", 600)
   answer(@CurrentStudent() s: StudentContext, @ReqLocale() locale: Locale, @Param("id") id: string, @Body(new ZodValidationPipe(AnswerBody)) body: z.infer<typeof AnswerBody>) {
     return this.play.submitAnswer(s.id, id, body, locale);
+  }
+
+  /** Live Challenge, student view: the clock, the leaderboard and `you`. Opening it joins a student who came from the class list. */
+  @Get("challenge/:sessionId")
+  @UseGuards(StudentGuard)
+  challengeState(@CurrentStudent() s: StudentContext, @ReqLocale() locale: Locale, @Param("sessionId") sessionId: string) {
+    return this.challenge.studentView(s.id, sessionId, locale);
+  }
+
+  /** The student's result for the current round (counts only), scored on the server. 120 per minute per student. */
+  @Post("challenge/:sessionId/round")
+  @UseGuards(StudentGuard)
+  @HttpCode(200)
+  @RateLimit("challenge-round", 120, 60_000, "student")
+  challengeRound(@CurrentStudent() s: StudentContext, @Param("sessionId") sessionId: string, @Body(new ZodValidationPipe(ChallengeRoundBody)) body: z.infer<typeof ChallengeRoundBody>) {
+    return this.challenge.submitRound(s.id, sessionId, body);
   }
 
   @Get("games")

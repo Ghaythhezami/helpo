@@ -18,12 +18,14 @@ type Live = JoinOption["live"];
 /** What the one big button says, from what is live right now. */
 export function joinLabel(live: Live, t: TFunction): string {
   if (!live) return t("join.button.none");
+  if ((live.type as string) === "CHALLENGE") return t("cs.join.challenge");
   return live.type === "LIVE_QUIZ" ? t("join.button.quiz") : live.type === "GAME" ? t("join.button.game") : t("join.button.homework");
 }
 
 /** Where a joined student goes: the live quiz, the shared game (assigned work first), or the practice hub when nothing is live. */
 export async function resolvePath(result: JoinResult, code?: string | null): Promise<string> {
   if (result.next === "quiz" && result.sessionId) return `/play/quiz/${result.sessionId}`;
+  if (result.next === "challenge" && result.sessionId) return `/play/challenge/${result.sessionId}`;
   if (result.next === "game" && result.sessionId) {
     // A self-paced (ASSIGNMENT) session has questions for this student; a live game session answers 409.
     const probe = await api(`/play/sessions/${result.sessionId}/questions`).then(() => true).catch(() => false);
@@ -88,7 +90,7 @@ export function JoinFlow({ initialCode, school = "riverside", onBand }: { initia
           <Illus name="star-buddy" size={130} className="mascot" />
           <h1 id="in-h" tabIndex={-1} style={{ fontSize: "clamp(26px,4vw,36px)", fontWeight: 900 }}>{t("join.in", { name: joined.name })}</h1>
           <p className="muted" style={{ fontSize: 19 }}>{joined.result.sessionId ? t("join.in.live") : t("join.in.wait")}</p>
-          <Button size="big" onClick={async () => { router.push(await resolvePath(joined.result, usingCode ? digits : null).catch(() => "/play")); }}>{joined.result.next === "quiz" ? t("join.open.quiz") : joined.result.next === "game" ? t("join.open.game") : t("join.open.practice")}</Button>
+          <Button size="big" onClick={async () => { router.push(await resolvePath(joined.result, usingCode ? digits : null).catch(() => "/play")); }}>{joined.result.next === "quiz" ? t("join.open.quiz") : joined.result.next === "challenge" ? t("cs.join.challenge") : joined.result.next === "game" ? t("join.open.game") : t("join.open.practice")}</Button>
           <button type="button" className="lnk" onClick={() => setJoined(null)}>{t("join.different")}</button>
         </div>
       </div>

@@ -2,36 +2,43 @@
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import QRCode from "qrcode";
-import { GAME_KINDS, formatJoinCode, playableTemplates, splitGamePoints, type GameContent, type LessonDetail, type ResourceKind, type SessionTeacherView, type GameKind } from "@helpo/shared";
-import { Copy, Radio, Users } from "lucide-react";
+import { GAME_KINDS, formatJoinCode, splitGamePoints, type GameContent, type LessonDetail, type QuizContent, type ResourceKind, type SessionTeacherView, type GameKind } from "@helpo/shared";
+import { Copy, Radio, Swords, Users } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useTeacherSession } from "@/lib/queries";
-import { Button } from "@/components/ui/button";
+import { playableFor } from "@/lib/practice";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { InlineConfirm } from "@/components/ui/confirm";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
 import { GAME_ICONS, gameName } from "@/components/student/practice-hub";
+import { ChallengeSetup, type ChallengeSetupValue } from "./challenge-setup";
 import { LiveBoard } from "./live-board";
 
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString();
 
-type Mode = "LIVE_QUIZ" | "GAME" | "ASSIGNMENT";
+type Mode = "LIVE_QUIZ" | "GAME" | "ASSIGNMENT" | "CHALLENGE";
+
+/** What this lesson's games can play: the game content plus the lesson quiz (Quiz bloom) and vocabulary (Letter bloom). */
+function playableOf(lesson: LessonDetail): GameKind[] {
+  const game = lesson.resources.find((r) => r.kind === "GAME" && r.status === "READY");
+  if (!game?.content) return [];
+  const quiz = lesson.resources.find((r) => r.kind === "QUIZ" && r.status === "READY");
+  return playableFor(game.content as GameContent, (quiz?.content ?? null) as QuizContent | null, lesson.band);
+}
 
 /** Which resource is shared: the Game tab shares the game, every other tab shares the quiz. */
 export function shareTarget(lesson: LessonDetail, tab: ResourceKind) {
   const kind: ResourceKind = tab === "GAME" ? "GAME" : "QUIZ";
   const resource = lesson.resources.find((r) => r.kind === kind && r.status === "READY");
-  const game: GameKind | undefined =
-    kind === "GAME" && resource?.content ? playableTemplates(resource.content as GameContent, lesson.band)[0] : undefined;
+  const game: GameKind | undefined = kind === "GAME" && resource?.content ? playableOf(lesson)[0] : undefined;
   return { kind, resource, game };
 }
 
 /** Games the lesson can play, in thinking-first order (GAME_KINDS). Empty until the Game resource is ready. */
 export function playableGames(lesson: LessonDetail): GameKind[] {
-  const resource = lesson.resources.find((r) => r.kind === "GAME" && r.status === "READY");
-  if (!resource?.content) return [];
-  const playable = new Set(playableTemplates(resource.content as GameContent, lesson.band));
+  const playable = new Set(playableOf(lesson));
   return GAME_KINDS.filter((k) => playable.has(k));
 }
 
@@ -49,7 +56,9 @@ export function ShareDialogBody({ lesson, tab }: { lesson: LessonDetail; tab: Re
   const target = shareTarget(lesson, tab);
   const [expiry, setExpiry] = useState(24);
   const [board, setBoard] = useState<"OFF" | "TEAMS" | "INDIVIDUAL">("TEAMS");
-  const [confirm, setConfirm] = useState<Mode | null>(null);
+  const [confirm, setConfirm] = useState<{ mode: Mode; setup?: ChallengeSetupValue } | null>(null);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const gameResource = lesson.resources.find((r) => r.kind === "GAME" && r.status === "READY");
   const [created, setSession] = useState<SessionTeacherView | null>(null);
   const polled = useTeacherSession(created?.id ?? null);
   const session = polled.data ?? created;
@@ -59,10 +68,19 @@ export function ShareDialogBody({ lesson, tab }: { lesson: LessonDetail; tab: Re
   const individualOff = lesson.grade <= 5;
 
   const create = useMutation({
-    mutationFn: (mode: Mode) =>
-      api<SessionTeacherView>(`/resources/${target.resource?.id}/share`, {
+    mutationFn: ({ mode, setup }: { mode: Mode; setup?: ChallengeSetupValue }) =>
+      api<SessionTeacherView>(`/resources/${mode === "CHALLENGE" ? gameResource?.id : target.resource?.id}/share`, {
         method: "POST",
-        body: {
+        body: mode === "CHALLENGE" && setup ? {
+          mode: "CHALLENGE",
+          rounds: setup.rounds,
+          roundSeconds: setup.roundSeconds,
+          challengeMode: setup.challengeMode,
+          teams: setup.teams,
+          game: setup.rounds[0],
+          expiresInHours: expiry,
+          ...(open > 0 ? { approveAnyway: true } : {}),
+        } : {
           mode: mode === "LIVE_QUIZ" && target.kind === "GAME" ? "GAME" : mode,
           game: picked[0] ?? target.game,
           ...(mode !== "LIVE_QUIZ" || target.kind === "GAME" ? (picked.length > 0 ? { games: GAME_KINDS.filter((g) => picked.includes(g)) } : {}) : {}),
@@ -95,9 +113,21 @@ export function ShareDialogBody({ lesson, tab }: { lesson: LessonDetail; tab: Re
     };
   }, [session, link]);
 
-  const choose = (mode: Mode) => (open > 0 ? setConfirm(mode) : create.mutate(mode));
+  const choose = (mode: Mode, value?: ChallengeSetupValue) => (open > 0 ? setConfirm({ mode, setup: value }) : create.mutate({ mode, setup: value }));
+  const isChallenge = (session?.type as string | undefined) === "CHALLENGE";
 
   if (running && session) return <LiveBoard lesson={lesson} session={session} onEnded={() => undefined} />;
+
+  if (!session && setupOpen) {
+    return (
+      <>
+        <ChallengeSetup band={lesson.band} available={available} busy={create.isPending} error={create.isError ? errorMessage(create.error) : null} onBack={() => { setSetupOpen(false); create.reset(); setConfirm(null); }} onCreate={(value) => choose("CHALLENGE", value)} />
+        {confirm && (
+          <InlineConfirm message={t("share.confirm", { n: open })} confirmLabel={t("share.confirm.yes")} cancelLabel={t("share.confirm.no")} onConfirm={() => create.mutate(confirm)} onCancel={() => setConfirm(null)} />
+        )}
+      </>
+    );
+  }
 
   if (!session) {
     return (
@@ -113,6 +143,11 @@ export function ShareDialogBody({ lesson, tab }: { lesson: LessonDetail; tab: Re
             <Users aria-hidden="true" />
             <b>{t("share.self")}</b>
             <span>{t("share.self.text")}</span>
+          </button>
+          <button type="button" className="share-choice" disabled={!gameResource || available.length === 0 || create.isPending} onClick={() => setSetupOpen(true)}>
+            <Swords aria-hidden="true" />
+            <b>{t("share.challenge")}</b>
+            <span>{t("share.challenge.text")}</span>
           </button>
         </div>
         {available.length > 0 && (
@@ -192,6 +227,15 @@ export function ShareDialogBody({ lesson, tab }: { lesson: LessonDetail; tab: Re
         {session.expiresAt && <span className="muted small">{t("share.until", { date: new Date(session.expiresAt).toLocaleString() })}</span>}
       </div>
       {session.type === "LIVE_QUIZ" && live && <Button size="big" onClick={() => setRunning(true)}>{t("share.run")}</Button>}
+      {isChallenge && (
+        <>
+          <p className="muted small">{t("share.challenge.lobby")}</p>
+          <ButtonLink size="big" href={`/app/challenge/${session.id}`}>
+            <Swords className="ic" aria-hidden="true" />
+            {t("share.challenge.open")}
+          </ButtonLink>
+        </>
+      )}
       <button type="button" className="lnk" onClick={() => setSession(null)}>{t("share.change")}</button>
     </div>
   );

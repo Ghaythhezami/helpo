@@ -54,6 +54,7 @@ enum SessionType {
   LIVE_QUIZ
   GAME
   ASSIGNMENT
+  CHALLENGE
 }
 
 enum SessionStatus {
@@ -69,6 +70,14 @@ enum GameKind {
   MEMORY
   TRUE_FALSE
   ODD_ONE_OUT
+  FILL_BLANK
+  SENTENCE_BUILDER
+  STORY_TRAIL
+  LETTERS
+  LISTEN
+  REVEAL
+  RUSH
+  QUIZ_BLOOM
 }
 
 model School {
@@ -282,10 +291,22 @@ model ActivitySession {
   startedAt       DateTime?
   endedAt         DateTime?
   createdAt       DateTime      @default(now())
+  /// Live Challenge only. rounds = GameKind[] in play order; round length in seconds; INDIVIDUAL | TEAMS | DUEL.
+  rounds          Json?
+  roundSeconds    Int           @default(120)
+  challengeMode   String        @default("TEAMS")
+  /// Number of teams in TEAMS mode (names come from the fixed team list, see challenge/teams.ts).
+  teamCount       Int           @default(4)
+  /// -1 in the lobby, else the index of the current round. The server owns the clock: roundEndsAt.
+  currentRound    Int           @default(-1)
+  roundEndsAt     DateTime?
+  /// LOBBY | ROUND | BETWEEN | FINISHED
+  challengeStatus String        @default("LOBBY")
   lesson          Lesson        @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   classRoom       ClassRoom     @relation(fields: [classId], references: [id], onDelete: Cascade)
   participants    Participant[]
   answers         Answer[]
+  roundResults    ChallengeRoundResult[]
 
   @@index([joinCode, status])
   @@index([classId, status])
@@ -300,9 +321,14 @@ model Participant {
   joinedAt    DateTime        @default(now())
   durationSec Int?
   submittedAt DateTime?
+  /// Live Challenge: team index (TEAMS) or pair index (DUEL); null otherwise.
+  team        Int?
+  /// Live Challenge: running total of the round points (the sum of ChallengeRoundResult.points).
+  points      Int             @default(0)
   session     ActivitySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   student     Student?        @relation(fields: [studentId], references: [id], onDelete: SetNull)
   answers     Answer[]
+  roundResults ChallengeRoundResult[]
 
   @@unique([sessionId, studentId])
   @@index([studentId])
@@ -326,6 +352,23 @@ model Answer {
   @@unique([participantId, questionIndex])
   @@index([sessionId, questionIndex])
   @@map("answer")
+}
+
+/// One student's score for one round of a Live Challenge. Unique per participant and round, so a resubmit is a no-op.
+model ChallengeRoundResult {
+  id            String          @id @default(cuid())
+  sessionId     String
+  participantId String
+  round         Int
+  points        Int
+  secondsLeft   Int
+  createdAt     DateTime        @default(now())
+  session       ActivitySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  participant   Participant     @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@unique([participantId, round])
+  @@index([sessionId, round])
+  @@map("challenge_round_result")
 }
 
 model GameResult {

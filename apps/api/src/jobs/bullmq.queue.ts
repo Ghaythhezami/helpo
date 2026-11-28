@@ -2,9 +2,10 @@ import { Logger, type OnModuleDestroy } from "@nestjs/common";
 import { FlowProducer, Queue, Worker, type Job } from "bullmq";
 import IORedis from "ioredis";
 import { LIMITS, type ResourceKind } from "@helpo/shared";
-import { InlineJobQueue, JobQueue, generationMode, orderKinds, type GenerationHandlers, type GenerationJob, type GenerationMode } from "./job-queue";
+import { InlineJobQueue, JobQueue, generationMode, orderKinds, type GenerationHandlers, type GenerationJob, type GenerationMode, type TimerHandler } from "./job-queue";
 
 export const GENERATION_QUEUE = "nibras-generation";
+export const TIMER_QUEUE = "nibras-timers";
 export const AI_CONCURRENCY = 5;
 export const JOB_ATTEMPTS = 3;
 export const BACKOFF_MS = 4000;
@@ -71,6 +72,8 @@ export class BullMqJobQueue extends JobQueue implements OnModuleDestroy {
   readonly queue: Queue;
   private readonly flow: FlowProducer;
   private worker?: Worker;
+  private timerWorker?: Worker;
+  private timerQueue?: Queue;
   private handlers?: GenerationHandlers;
 
   constructor(redisUrl: string) {
@@ -124,7 +127,28 @@ export class BullMqJobQueue extends JobQueue implements OnModuleDestroy {
     await Promise.all(waiting.filter((j) => (j.data as { lessonId?: string }).lessonId === lessonId).map((j) => j.remove().catch(() => undefined)));
   }
 
+  /** Delayed jobs on their own queue: jobId = the timer key (BullMQ forbids ":" in ids, so keys use "__"). */
+  override registerTimer(handler: TimerHandler): void {
+    super.registerTimer(handler);
+    this.timerQueue ??= new Queue(TIMER_QUEUE, { connection: this.connection });
+    if (process.env.WORKER_ENABLED === "false" || this.timerWorker) return;
+    this.timerWorker = new Worker(TIMER_QUEUE, async (job) => handler((job.data as { key: string }).key), { connection: this.connection, concurrency: 10 });
+    this.timerWorker.on("failed", (job, err) => this.logger.warn(`Timer ${job?.id} failed: ${err.message}`));
+  }
+
+  override async scheduleTimer(key: string, delayMs: number): Promise<void> {
+    this.timerQueue ??= new Queue(TIMER_QUEUE, { connection: this.connection });
+    await this.cancelTimer(key);
+    await this.timerQueue.add("timer", { key }, { jobId: key, delay: Math.max(0, delayMs), removeOnComplete: true, removeOnFail: { age: 3600 } });
+  }
+
+  override async cancelTimer(key: string): Promise<void> {
+    await (await this.timerQueue?.getJob(key))?.remove().catch(() => undefined);
+  }
+
   async onModuleDestroy(): Promise<void> {
+    await this.timerWorker?.close();
+    await this.timerQueue?.close();
     await this.worker?.close();
     await this.flow.close();
     await this.queue.close();

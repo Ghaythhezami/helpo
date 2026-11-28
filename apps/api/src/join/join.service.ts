@@ -1,8 +1,9 @@
 import { Injectable, Optional } from "@nestjs/common";
 import { EventBus } from "../jobs/job-queue";
-import { childSafeName, normalizeJoinCode, type JoinOption, type JoinResult, type Locale } from "@helpo/shared";
+import { childSafeName, normalizeJoinCode, type JoinOption, type JoinResult, type Locale, type SessionType } from "@helpo/shared";
 import { badRequest, conflict, notFound } from "../common/problem";
 import { lessonTitle } from "../common/views";
+import { ChallengeService } from "../challenge/challenge.service";
 import { PrismaService } from "../prisma/prisma.service";
 
 const MAX_CLASS_SIZE = 100;
@@ -19,6 +20,7 @@ export class JoinService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly events?: EventBus,
+    @Optional() private readonly challenge?: ChallengeService,
   ) {}
 
   private async announce(sessionId: string, name: string): Promise<void> {
@@ -36,7 +38,7 @@ export class JoinService {
     });
     const out = new Map<string, NonNullable<JoinOption["live"]>>();
     for (const s of sessions) {
-      if (!out.has(s.classId)) out.set(s.classId, { sessionId: s.id, type: s.type, game: s.game, lessonTitle: lessonTitle(s.lesson, locale), joinCode: s.joinCode });
+      if (!out.has(s.classId)) out.set(s.classId, { sessionId: s.id, type: s.type as SessionType, game: s.game, lessonTitle: lessonTitle(s.lesson, locale), joinCode: s.joinCode });
     }
     return out;
   }
@@ -73,7 +75,7 @@ export class JoinService {
       include: { classRoom: { select: { id: true, name: true, grade: true, teacher: { select: { name: true } } } }, lesson: { select: { titleEn: true, titleAr: true } } },
     });
     if (!session) throw notFound("Join code");
-    return this.toOption(session.classRoom, { sessionId: session.id, type: session.type, game: session.game, lessonTitle: lessonTitle(session.lesson, locale), joinCode: session.joinCode });
+    return this.toOption(session.classRoom, { sessionId: session.id, type: session.type as SessionType, game: session.game, lessonTitle: lessonTitle(session.lesson, locale), joinCode: session.joinCode });
   }
 
   /** Resolves the class (and live session) and the student; the caller sets the signed cookie. */
@@ -102,8 +104,9 @@ export class JoinService {
       });
       participantId = p.id;
       await this.announce(session.id, student.displayName);
+      if (session.type === "CHALLENGE") await this.challenge?.enroll(session, p);
     }
-    const next: JoinResult["next"] = !session ? "home" : session.type === "LIVE_QUIZ" ? "quiz" : "game";
+    const next: JoinResult["next"] = !session ? "home" : session.type === "LIVE_QUIZ" ? "quiz" : session.type === "CHALLENGE" ? "challenge" : "game";
     return {
       result: { participantId, displayName: student.displayName, sessionId: session?.id ?? null, next },
       studentId: student.id,
@@ -138,7 +141,8 @@ export class JoinService {
       update: {},
     });
     await this.announce(session.id, student.displayName);
-    const next: JoinResult["next"] = session.type === "LIVE_QUIZ" ? "quiz" : "game";
+    if (session.type === "CHALLENGE") await this.challenge?.enroll(session, p);
+    const next: JoinResult["next"] = session.type === "LIVE_QUIZ" ? "quiz" : session.type === "CHALLENGE" ? "challenge" : "game";
     return { result: { participantId: p.id, displayName: student.displayName, sessionId: session.id, next }, studentId: student.id, classId: session.classId };
   }
 

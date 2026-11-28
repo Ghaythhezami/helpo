@@ -1,0 +1,180 @@
+/* v10-games-words: Word tiles, Sentence builder, Story trail, Letter bloom.
+   Calm feedback only: a miss is the amber halo from v9 (no red, no shake); a right answer settles with a small spring.
+   Animation is transform/opacity only; reduced motion keeps colour changes and drops the movement. */
+
+.sapp .board.gw { display: grid; gap: 4px; align-content: start; max-block-size: calc(100dvh - 210px); overflow-y: auto; }
+.sapp .board.gw .how { text-align: center; margin-block-end: 8px; }
+.sapp .gw-stage { position: relative; display: grid; gap: 12px; }
+.sapp .gw-ra { display: flex; justify-content: center; }
+.sapp .gw-msg { min-block-size: 30px; margin-block-start: 8px; }
+.sapp .gw-keys { text-align: center; margin: 0; }
+.sapp .gw-combo { font-weight: 900; }
+
+/* Sentence with the gap (Word tiles) */
+.sapp .gw-sentence { margin: 4px 0 0; text-align: center; font-size: 22px; font-weight: 800; line-height: 1.7; color: var(--ink); }
+.sapp .gw-blank {
+  display: inline-block;
+  min-inline-size: 84px;
+  margin-inline: 6px;
+  padding-inline: 12px;
+  border-block-end: 4px solid #c3b5f2;
+  border-radius: 12px 12px 4px 4px;
+  background: #f4f1fb;
+  color: var(--ink2);
+  text-align: center;
+}
+.sapp .gw-blank.gw-good { background: #dcf5e3; border-color: #97d9b0; color: var(--ink); }
+.sapp .gw-blank.gw-halo { border-color: #f0cf7a; background: #fff8e1; }
+
+/* Option and word tiles: real buttons, 48 px tall (64 px for Explorers) */
+.sapp .gw-opts, .sapp .gw-bank { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; list-style: none; margin: 0; padding: 0; }
+.sapp .gw-opts { flex-direction: column; align-items: stretch; }
+.sapp .gw-opts .gw-ow { display: flex; align-items: center; gap: 8px; }
+.sapp .gw-opts .gw-tapw { flex: 1; }
+.sapp .gw-ow { display: flex; align-items: center; gap: 6px; }
+.sapp .gw-tapw { display: block; }
+.sapp .gw-tile {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  inline-size: 100%;
+  min-block-size: 48px;
+  min-inline-size: 48px;
+  padding: 8px 16px;
+  border-radius: 18px;
+  border: 2px solid #d9ccff;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 900;
+  font-size: 19px;
+  line-height: 1.25;
+  cursor: pointer;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.85), 0 10px 18px -14px rgba(91, 63, 217, 0.55);
+  transition: background-color var(--dur-fast, 120ms) var(--ease-out), border-color var(--dur-fast, 120ms) var(--ease-out), opacity var(--dur-fast, 120ms) var(--ease-out);
+}
+.sapp .gw-tile:hover:not(:disabled) { background: #f7f2ff; }
+.sapp .gw-tile:focus-visible, .sapp .gw-slot:focus-visible { outline: 3px solid var(--pri); outline-offset: 3px; }
+.sapp .gw-tile.gone { border-style: dashed; background: #f4f1fb; color: var(--ink2); opacity: 0.6; cursor: default; }
+.sapp .gw-tile:disabled { cursor: default; }
+.sapp .gw-mark { font-size: 13px; font-weight: 800; color: var(--ink2); }
+.sapp .gw-bank .gw-tile { inline-size: auto; }
+.sapp .gw-ltr { min-inline-size: 52px; font-size: 24px; padding-inline: 12px; }
+
+/* The tray: slots in reading order (set by dir on the element) */
+.sapp .gw-tray {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 64px;
+  padding: 10px;
+  border-radius: 20px;
+  border: 2px dashed #c3b5f2;
+  background: #faf8ff;
+}
+.sapp .gw-tray.gw-halo { animation: v9-soft-miss 0.7s var(--ease-out) both; }
+.sapp .gw-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 48px;
+  min-inline-size: 48px;
+  padding: 6px 14px;
+  border-radius: 14px;
+  border: 2px solid #d9ccff;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 900;
+  font-size: 19px;
+}
+.sapp .gw-slot.empty { border-style: dotted; background: transparent; }
+.sapp .gw-slot.full { cursor: pointer; background: #f1eaff; }
+.sapp .gw-slot.full:disabled { cursor: default; }
+.sapp .gw-slot.gw-halo { background: #fff8e1; border-color: #f0cf7a; animation: v9-soft-miss 0.7s var(--ease-out) both; }
+.sapp .gw-slot.gw-good, .sapp .gw-tray .gw-slot.gw-good:disabled { background: #dcf5e3; border-color: #97d9b0; color: var(--ink); animation: v9-match 0.5s var(--ease-spring-soft) both; }
+.sapp .gw-blank.gw-good { animation: v9-match 0.5s var(--ease-spring-soft) both; }
+.sapp .gw-blank.gw-halo { animation: v9-soft-miss 0.7s var(--ease-out) both; }
+.sapp .gw-letters .gw-slot { min-inline-size: 52px; font-size: 24px; padding-inline: 10px; }
+.sapp .gw-clue { margin: 0; text-align: center; font-size: 18px; }
+
+/* Story trail: pages as stops on a path */
+.sapp .gw-trail { display: flex; list-style: none; margin: 0 0 12px; padding: 0; }
+.sapp .gw-stop { position: relative; flex: 1 1 0; display: flex; justify-content: center; min-inline-size: 0; }
+.sapp .gw-stop + .gw-stop::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 50%;
+  inline-size: 100%;
+  block-size: 4px;
+  margin-block-start: -2px;
+  background: #d9ccff;
+}
+.sapp .gw-stop.done::before, .sapp .gw-stop.now::before { background: var(--good, #2e8f63); }
+.sapp .gw-pin {
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 50%;
+  border: 3px solid #d9ccff;
+  background: #fff;
+  font-weight: 900;
+  font-size: 14px;
+  color: var(--ink2);
+}
+.sapp .gw-pin .ic { inline-size: 16px; block-size: 16px; }
+.sapp .gw-stop.done .gw-pin { background: #dcf5e3; border-color: #97d9b0; color: var(--ink); }
+.sapp .gw-stop.now .gw-pin { border-color: var(--pri); color: var(--pri); background: #f1eaff; }
+.sapp .gw-page { padding: 16px 18px; border-radius: 22px; background: #fff; border: 2px solid #e6dcff; }
+.sapp .gw-page p { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.7; }
+.sapp .gw-q { margin: 4px 0 0; text-align: start; }
+.sapp .gw-flag { display: inline-block; padding: 2px 10px; margin-inline-end: 6px; border-radius: 99px; background: #f1eaff; color: var(--pri); font-size: 13px; }
+
+/* Right answer: a ring of sparks and a spring settle; the +XP pop comes from XpPop */
+.sapp .gw-burst { position: absolute; inset-block-start: 40%; inset-inline-start: 50%; inline-size: 0; block-size: 0; pointer-events: none; z-index: 5; }
+.sapp .gw-burst i { position: absolute; inline-size: 9px; block-size: 9px; margin: -4px; border-radius: 50%; background: #f7c948; animation: gw-spark 0.7s var(--ease-out) both; }
+.sapp .gw-burst i:nth-child(3n + 1) { background: #7ed6a5; }
+.sapp .gw-burst i:nth-child(3n + 2) { background: #b9a3ff; }
+@keyframes gw-spark {
+  from { transform: rotate(var(--a)) translateY(0) scale(1); opacity: 1; }
+  to { transform: rotate(var(--a)) translateY(-58px) scale(0.3); opacity: 0; }
+}
+.sapp .gw-combo { animation: v9-match 0.5s var(--ease-spring-soft) both; }
+
+/* Explorer: 64 px targets, bigger type */
+.sapp[data-band="explorer"] .gw-tile, .sapp[data-band="explorer"] .gw-slot { min-block-size: 64px; min-inline-size: 64px; font-size: 22px; }
+.sapp[data-band="explorer"] .gw-ltr, .sapp[data-band="explorer"] .gw-letters .gw-slot { font-size: 28px; }
+.sapp[data-band="explorer"] .gw-sentence { font-size: 26px; }
+.sapp[data-band="explorer"] .gw-page p { font-size: 24px; }
+.sapp[data-band="explorer"] .gw-ow .ra { min-block-size: 64px; min-inline-size: 64px; inline-size: 64px; block-size: 64px; position: static; flex: none; }
+
+@media (max-width: 700px) {
+  .sapp .board.gw { padding: 10px; max-block-size: calc(100dvh - 230px); }
+  .sapp .gw-sentence { font-size: 19px; }
+  .sapp .gw-page p { font-size: 17px; }
+  .sapp .gw-tile { font-size: 17px; }
+  .sapp .gw-blank { min-inline-size: 64px; }
+  .sapp .gw-pin { inline-size: 28px; block-size: 28px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sapp .gw-burst { display: none; }
+  .sapp .gw-slot.gw-good, .sapp .gw-blank.gw-good, .sapp .gw-combo { animation: none; }
+  .sapp .gw-tray.gw-halo, .sapp .gw-slot.gw-halo, .sapp .gw-blank.gw-halo { animation: none; box-shadow: 0 0 0 4px rgba(253, 228, 163, 0.95); }
+}
+
+/* Word tiles: the options are a centred 2x2 grid, one column on narrow screens */
+.sapp .gw-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-inline-size: 720px; margin-inline: auto; gap: 12px; align-items: stretch; }
+@media (max-width: 520px) { .sapp .gw-opts { grid-template-columns: minmax(0, 1fr); } }
+.sapp .gw-opts { inline-size: min(720px, 100%); }
+.sapp .gw-opts .gw-ow { min-inline-size: 0; }
+.sapp .gw-opts .gw-tapw, .sapp .gw-opts .gw-tile { inline-size: 100%; }
+.sapp .gw-opts .gw-tile { min-block-size: 64px; justify-content: center; }

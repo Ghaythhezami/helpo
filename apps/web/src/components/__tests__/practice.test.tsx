@@ -49,7 +49,8 @@ describe("practice hub", () => {
     const first = within(list).getAllByRole("listitem")[0];
     expect(within(first).getByRole("heading", { name: "4. Photosynthesis" })).toBeInTheDocument();
     expect(within(first).getByRole("link", { name: "Quiz · 10 questions" })).toHaveAttribute("href", "/play/practice/l1");
-    expect(within(first).getAllByRole("link")).toHaveLength(6);
+    expect(within(first).getAllByRole("link")).toHaveLength(7);
+    expect(within(first).getByRole("link", { name: /Arena/ })).toHaveAttribute("href", "/play/arena/l1");
     expect(within(first).getByRole("link", { name: "Match it" })).toHaveAttribute("href", "/play/games/l1/MATCH");
     expect(within(first).getByRole("link", { name: "True or false rush" })).toHaveAttribute("href", "/play/games/l1/TRUE_FALSE");
     expect(within(first).getByRole("img", { name: "Best: 2 of 3 stars" })).toBeInTheDocument();
@@ -66,7 +67,7 @@ describe("practice hub", () => {
     mockFetch({ "GET /play/practice": () => ({ body: practice({ open: [], lessons }) }), "GET /play/me": () => ({ body: me }) });
     renderWithProviders(<PracticeHub />, { scope: "student" });
     const list = await screen.findByRole("list", { name: "Lessons to practice" });
-    expect(within(list).getAllByRole("link").map((a) => a.textContent)).toEqual(["Sort it", "Build the sequence", "Odd one out", "Match it", "True or false rush", "Memory cards"]);
+    expect(within(list).getAllByRole("link").map((a) => a.textContent)).toEqual(["Arena: you vs the computer", "Sort it", "Build the sequence", "Odd one out", "Match it", "True or false rush", "Memory cards"]);
     expect(within(list).getByRole("link", { name: "Odd one out" })).toHaveAttribute("href", "/play/games/l1/ODD_ONE_OUT");
     expect(openHref({ sessionId: "s", type: "GAME", joinCode: "1", lessonTitle: "Photosynthesis" }, lessons)).toBe("/play/games/l1/SORT");
   });
@@ -264,9 +265,9 @@ describe("practice helpers", () => {
   });
 
   it("lists every template the content can feed, whatever the band", () => {
-    expect(previewGames(gameContent)).toEqual(["SORT", "EQUATION", "ODD_ONE_OUT", "MATCH", "TRUE_FALSE", "MEMORY"]);
+    expect(previewGames(gameContent)).toEqual(["SORT", "EQUATION", "ODD_ONE_OUT", "MATCH", "TRUE_FALSE", "RUSH", "REVEAL", "LETTERS", "LISTEN", "MEMORY"]);
     expect(previewGames(null)).toEqual([]);
-    expect(previewGames({ ...gameContent, statements: [], equationTiles: [] } as never)).toEqual(["SORT", "ODD_ONE_OUT", "MATCH", "MEMORY"]);
+    expect(previewGames({ ...gameContent, statements: [], equationTiles: [] } as never)).toEqual(["SORT", "ODD_ONE_OUT", "MATCH", "RUSH", "REVEAL", "LETTERS", "LISTEN", "MEMORY"]);
   });
 
   it("keeps the English and Arabic keys in step for the new screens", () => {
@@ -305,7 +306,7 @@ describe("preview as student (teacher)", () => {
     renderWithProviders(<PreviewAsStudent id="l1" />, { scope: "teacher" });
     await screen.findByText("Which part catches light?");
     const group = screen.getByRole("group", { name: "What to preview" });
-    expect(within(group).getAllByRole("button")).toHaveLength(7);
+    expect(within(group).getAllByRole("button")).toHaveLength(11);
     await userEvent.click(within(group).getByRole("button", { name: "Sort it" }));
     expect(within(group).getByRole("button", { name: "Sort it" })).toHaveAttribute("aria-pressed", "true");
     expect(await screen.findByText("Sunlight")).toBeInTheDocument();

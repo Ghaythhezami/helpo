@@ -190,6 +190,7 @@ describe("LessonViewService.status (the light poll target)", () => {
     const out = await service.status("T1", "L1");
     expect(out).toEqual({
       status: "GENERATING",
+      reviewing: false,
       resources: [
         { kind: "SLIDES", status: "READY", progress: 100, error: null },
         { kind: "WORKSHEET", status: "FAILED", progress: 0, error: "Try again." },
@@ -206,6 +207,23 @@ describe("LessonViewService.status (the light poll target)", () => {
     expect(select.resources.select).not.toHaveProperty("contentAr");
     expect(db.resource.findMany).not.toHaveBeenCalled();
     expect(db.aiCheck.findMany).not.toHaveBeenCalled();
+  });
+
+  it("reports reviewing while an open kit waits for its review notes, and not once the trace is stored", async () => {
+    const { db, service } = setup();
+    const base = {
+      status: "READY",
+      updatedAt: new Date("2026-11-27T10:00:00Z"),
+      contentLocale: "en",
+      translationStatus: { en: "ready" },
+      resources: [{ kind: "QUIZ", status: "READY", progress: 100, error: null, updatedAt: new Date("2026-11-27T10:00:00Z") }],
+    };
+    db.lesson.findFirst.mockResolvedValueOnce({ ...base, totalStatements: null });
+    expect((await service.status("T1", "L1")).reviewing).toBe(true);
+    db.lesson.findFirst.mockResolvedValueOnce({ ...base, totalStatements: 12 });
+    expect((await service.status("T1", "L1")).reviewing).toBe(false);
+    db.lesson.findFirst.mockResolvedValueOnce({ ...base, totalStatements: null, resources: [{ ...base.resources[0], kind: "SLIDES" }] });
+    expect((await service.status("T1", "L1")).reviewing).toBe(false); // nothing to review
   });
 
   it("someone else's lesson is a 404; a lesson with no resources uses its own updatedAt", async () => {

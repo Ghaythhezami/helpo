@@ -42,7 +42,7 @@ export function worksheetItems(w: WorksheetContent) {
 }
 
 /** Business rules the structured-output subset cannot express. Returns problems; empty means fine. */
-export function contentProblems(kind: ResourceKind, content: ResourceContent, opts: { quizCount?: number; objectiveCodes?: string[] } = {}): string[] {
+export function contentProblems(kind: ResourceKind, content: ResourceContent, opts: { quizCount?: number; objectiveCodes?: string[]; gameV3?: boolean } = {}): string[] {
   const out: string[] = [];
   switch (kind) {
     case "SLIDES":
@@ -88,6 +88,9 @@ export function contentProblems(kind: ResourceKind, content: ResourceContent, op
       if (g.equationTiles.length < 4) out.push("Expected at least 4 equation tiles.");
       if (g.statements.length < 6) out.push("Expected at least 6 true/false statements.");
       out.push(...oddOneOutProblems(g));
+      // game.v3 content: item rules always apply; the counts are only demanded of freshly generated content
+      // (older stored games have none of these fields and stay valid when a teacher edits them)
+      out.push(...fillBlankProblems(g, opts.gameV3), ...sentenceBuildProblems(g, opts.gameV3), ...storyProblems(g, opts.gameV3), ...spellWordProblems(g, opts.gameV3));
       break;
     }
     case "CARDS": {
@@ -191,6 +194,95 @@ export function oddOneOutProblems(g: GameContent): string[] {
   return out;
 }
 
+/* ------------------------------ game.v3 content rules ------------------------------ */
+
+/** Older stored games (before game.v3) lack the new arrays: read them as empty. Never mutates. */
+export function withGameDefaults<T>(content: T): T {
+  if (!content || typeof content !== "object") return content;
+  const g = content as Record<string, unknown>;
+  const fill = (key: string) => (Array.isArray(g[key]) ? g[key] : []);
+  return { ...g, statements: fill("statements"), oddOneOut: fill("oddOneOut"), fillBlanks: fill("fillBlanks"), sentenceBuilds: fill("sentenceBuilds"), story: fill("story"), spellWords: fill("spellWords") } as T;
+}
+
+const BLANK = "___";
+const blankCount = (sentence: string) => sentence.split(BLANK).length - 1;
+const sameText = (a: string, b: string) => normalizeText(a) === normalizeText(b);
+const range = (n: number, lo: number, hi: number) => n >= lo && n <= hi;
+
+/** Fill in the blank: 4 to 6 sentences with exactly one ___, the answer among 3 or 4 distinct options. */
+export function fillBlankProblems(g: Pick<GameContent, "fillBlanks">, requireCount = false): string[] {
+  const items = g.fillBlanks ?? [];
+  const out: string[] = [];
+  if (requireCount && !range(items.length, 4, 6)) out.push(`Expected 4 to 6 fill-in-the-blank sentences, got ${items.length}.`);
+  items.forEach((it, i) => {
+    const n = `Fill-in-the-blank ${i + 1}`;
+    if (blankCount(it.sentence) !== 1) out.push(`${n} needs exactly one ${BLANK} in the sentence.`);
+    if (!it.answer.trim()) out.push(`${n} needs an answer.`);
+    if (it.options.some((o) => !o.trim())) out.push(`${n} has an empty option.`);
+    if (!range(it.options.length, 3, 4)) out.push(`${n} needs 3 or 4 options, has ${it.options.length}.`);
+    if (new Set(it.options.map(normalizeText)).size !== it.options.length) out.push(`${n} has duplicate options.`);
+    if (!it.options.some((o) => sameText(o, it.answer))) out.push(`${n}: the answer must be one of the options.`);
+  });
+  return out;
+}
+
+/** Sentence builder: 3 to 5 sentences as ordered word tiles, plus 1 or 2 distractor words that are not in the sentence. */
+export function sentenceBuildProblems(g: Pick<GameContent, "sentenceBuilds">, requireCount = false): string[] {
+  const items = g.sentenceBuilds ?? [];
+  const out: string[] = [];
+  if (requireCount && !range(items.length, 3, 5)) out.push(`Expected 3 to 5 sentence builders, got ${items.length}.`);
+  items.forEach((it, i) => {
+    const n = `Sentence builder ${i + 1}`;
+    if (!range(it.words.length, 3, 10)) out.push(`${n} needs 4 to 8 word tiles, has ${it.words.length}.`);
+    if (it.words.some((w) => !w.trim())) out.push(`${n} has an empty tile.`);
+    if (requireCount && !range(it.distractors.length, 1, 2)) out.push(`${n} needs 1 or 2 distractor words, has ${it.distractors.length}.`);
+    if (it.distractors.length > 2) out.push(`${n} has more than 2 distractor words.`);
+    if (it.distractors.some((d) => !d.trim() || it.words.some((w) => sameText(w, d)))) out.push(`${n} has an empty distractor or one that is also a tile of the sentence.`);
+  });
+  return out;
+}
+
+/** Story trail: 4 to 6 pages; a page with a question is a checkpoint with exactly 3 options and a valid answerIndex. */
+export function storyProblems(g: Pick<GameContent, "story">, requireCount = false): string[] {
+  const pages = g.story ?? [];
+  const out: string[] = [];
+  if (requireCount) {
+    if (!range(pages.length, 4, 6)) out.push(`Expected 4 to 6 story pages, got ${pages.length}.`);
+    if (pages.filter((p) => p.question?.trim()).length < 2) out.push("The story needs at least 2 checkpoint questions (about every other page).");
+  }
+  pages.forEach((p, i) => {
+    const n = `Story page ${i + 1}`;
+    if (!p.text.trim()) out.push(`${n} has no text.`);
+    const checkpoint = Boolean(p.question?.trim()) || (p.options?.length ?? 0) > 0 || p.answerIndex !== null;
+    if (!checkpoint) return;
+    if (!p.question?.trim()) out.push(`${n} has options but no question.`);
+    const opts = p.options ?? [];
+    if (opts.length !== 3) out.push(`${n} checkpoint needs exactly 3 options, has ${opts.length}.`);
+    if (opts.some((o) => !o.trim()) || new Set(opts.map(normalizeText)).size !== opts.length) out.push(`${n} checkpoint has an empty or repeated option.`);
+    if (p.answerIndex === null || !Number.isInteger(p.answerIndex) || p.answerIndex < 0 || p.answerIndex >= opts.length) out.push(`${n} checkpoint needs answerIndex pointing at one option.`);
+  });
+  return out;
+}
+
+/** Letter bloom: 4 to 6 single words of 3 to 12 letters (no spaces), each with a hint. */
+export function spellWordProblems(g: Pick<GameContent, "spellWords">, requireCount = false): string[] {
+  const items = g.spellWords ?? [];
+  const out: string[] = [];
+  if (requireCount && !range(items.length, 4, 6)) out.push(`Expected 4 to 6 spelling words, got ${items.length}.`);
+  const seen = new Set<string>();
+  items.forEach((it, i) => {
+    const n = `Spelling word ${i + 1}`;
+    if (!it.word || /\s/.test(it.word)) out.push(`${n} must be a single word without spaces.`);
+    const len = [...it.word].length;
+    if (!range(len, 3, 12)) out.push(`${n} must have 3 to 12 letters, has ${len}.`);
+    if (!it.hint.trim()) out.push(`${n} needs a hint.`);
+    const k = it.word.toLowerCase();
+    if (seen.has(k)) out.push(`${n} repeats an earlier word.`);
+    seen.add(k);
+  });
+  return out;
+}
+
 /** Blueprint rules (spec section 5). */
 export function blueprintProblems(b: Blueprint): string[] {
   const L = LIMITS.blueprint;
@@ -280,13 +372,60 @@ export function collectTexts(value: unknown, out: string[] = []): string[] {
 
 /* --------------------------------- post-processing --------------------------------- */
 
-/** Odd-one-out: keep well-formed rounds only (a broken round would be unplayable), at most 6. Fewer than 4 triggers a retry. */
-export function postProcessGame(g: GameContent): GameContent {
-  const rounds = (g.oddOneOut ?? [])
+const MAX_GAME_ITEMS = { fillBlanks: 6, sentenceBuilds: 5, story: 6, spellWords: 6 } as const;
+
+/** Keeps the first item of each normalized key. */
+function uniqueBy<T>(items: T[], key: (t: T) => string): T[] {
+  const seen = new Set<string>();
+  return items.filter((t) => {
+    const k = key(t);
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+/**
+ * Game post-processing (game.v3). Odd-one-out: keep well-formed rounds only (a broken round would be unplayable), at
+ * most 6; fewer than 4 triggers a retry. The new templates: trim, normalise the blank to `___`, de-duplicate, shuffle
+ * the options of fill-in-the-blank and of the story checkpoints (answerIndex follows) and cap the lists. Word tiles keep
+ * their order: it is the answer.
+ */
+export function postProcessGame(input: GameContent, rng: () => number = Math.random): GameContent {
+  const g = withGameDefaults(input);
+  const rounds = g.oddOneOut
     .map((r) => ({ ...r, items: r.items.map((x) => x.trim()), explanation: r.explanation.trim() }))
     .filter((r) => r.items.length === 4 && Number.isInteger(r.oddIndex) && r.oddIndex >= 0 && r.oddIndex <= 3 && new Set(r.items.map(normalizeText)).size === 4 && r.items.every(Boolean))
     .slice(0, 6);
-  return { ...g, oddOneOut: rounds };
+  const fillBlanks = uniqueBy(
+    g.fillBlanks.map((f) => ({
+      sentence: f.sentence.trim().replace(/_{2,}/g, BLANK),
+      answer: f.answer.trim(),
+      options: shuffle(uniqueBy(f.options.map((o) => o.trim()), normalizeText), rng),
+    })),
+    (f) => normalizeText(f.sentence),
+  ).slice(0, MAX_GAME_ITEMS.fillBlanks);
+  const sentenceBuilds = uniqueBy(
+    g.sentenceBuilds.map((s) => {
+      const words = s.words.map((w) => w.trim()).filter(Boolean);
+      return { words, distractors: uniqueBy(s.distractors.map((d) => d.trim()), normalizeText).filter((d) => !words.some((w) => sameText(w, d))).slice(0, 2) };
+    }),
+    (s) => normalizeText(s.words.join(" ")),
+  ).slice(0, MAX_GAME_ITEMS.sentenceBuilds);
+  const story = g.story.slice(0, MAX_GAME_ITEMS.story).map((p) => {
+    const text = p.text.trim();
+    const question = p.question?.trim() || null;
+    const options = p.options?.map((o) => o.trim()) ?? null;
+    if (!question || !options) return { text, question: null, options: null, answerIndex: null };
+    if (p.answerIndex === null || p.answerIndex < 0 || p.answerIndex >= options.length) return { text, question, options, answerIndex: p.answerIndex };
+    const order = shuffle(options.map((_, i) => i), rng);
+    return { text, question, options: order.map((i) => options[i]), answerIndex: order.indexOf(p.answerIndex) };
+  });
+  const spellWords = uniqueBy(
+    g.spellWords.map((w) => ({ word: w.word.trim(), hint: w.hint.trim() })),
+    (w) => w.word.toLowerCase(),
+  ).slice(0, MAX_GAME_ITEMS.spellWords);
+  return { ...g, oddOneOut: rounds, fillBlanks, sentenceBuilds, story, spellWords };
 }
 
 /** Mulberry32, so tests (and the demo) can shuffle deterministically. */

@@ -154,3 +154,89 @@ describe("ResourcesService.share with published games", () => {
     expect(game.sessions.create.mock.calls[0][3].games).toBeUndefined();
   });
 });
+
+describe("ResourcesService.share as a Live Challenge", () => {
+  const body = (over: object = {}) => ({ mode: "CHALLENGE" as const, expiresInHours: 24, leaderboard: "TEAMS" as const, approveAnyway: true, roundSeconds: 90, challengeMode: "INDIVIDUAL" as const, teams: 4, ...over });
+
+  /** The owner lookup and the quiz lookup are both resource.findFirst: the first is the game, the second the lesson's quiz. */
+  async function withQuiz(over: { lesson?: Record<string, unknown>; quiz?: boolean } = {}) {
+    const ctx = await setup({ kind: "GAME", lesson: over.lesson });
+    const quiz = (await new DemoAiProvider().generateResource("QUIZ", ctx_)).content;
+    const game = ctx.resource;
+    ctx.db.resource.findFirst.mockReset();
+    ctx.db.resource.findFirst.mockResolvedValueOnce(game).mockResolvedValue(over.quiz === false ? null : { contentEn: quiz, contentAr: null });
+    ctx.db.aiCheck.count.mockResolvedValue(0);
+    return ctx;
+  }
+  const ctx_ = { title: "Photosynthesis: how plants make food", grade: 6, band: "NAVIGATOR" as const, locale: "en" as const, language: "English", durationMin: 45, standard: null, objectives: [], sourceText: "" };
+
+  it("passes validated rounds, the round length, the mode and the team count to the session; the quiz makes QUIZ_BLOOM playable", async () => {
+    const { sessions, service } = await withQuiz();
+    await service.share("T1", "R1", body({ rounds: ["QUIZ_BLOOM", "FILL_BLANK", "LISTEN", "QUIZ_BLOOM"] }) as never, "en");
+    const [teacherId, input, , extra] = sessions.create.mock.calls[0];
+    expect(teacherId).toBe("T1");
+    expect(input).toMatchObject({ lessonId: "L1", type: "CHALLENGE" });
+    expect(extra.challenge).toEqual({ rounds: ["QUIZ_BLOOM", "FILL_BLANK", "LISTEN"], roundSeconds: 90, mode: "INDIVIDUAL", teams: 4 });
+    expect(extra.games).toBeUndefined();
+  });
+
+  it("an Explorer class is held to TEAMS", async () => {
+    const { sessions, service } = await withQuiz({ lesson: { classRoom: { name: "3A", grade: 3, band: "EXPLORER" } } });
+    await service.share("T1", "R1", body({ rounds: ["FILL_BLANK", "LETTERS"] }) as never, "en");
+    expect(sessions.create.mock.calls[0][3].challenge).toMatchObject({ mode: "TEAMS", rounds: ["FILL_BLANK", "LETTERS"] });
+  });
+
+  it("without rounds it takes the first three playable games, and falls back to the defaults for the clock", async () => {
+    const { sessions, service } = await withQuiz();
+    const { roundSeconds: _r, challengeMode: _c, teams: _t, ...bare } = body();
+    await service.share("T1", "R1", bare as never, "en");
+    expect(sessions.create.mock.calls[0][3].challenge).toEqual({ rounds: ["SORT", "EQUATION", "ODD_ONE_OUT"], roundSeconds: 120, mode: "TEAMS", teams: 4 });
+  });
+
+  it("refuses a round the lesson cannot play (the quiz is missing, so no QUIZ_BLOOM), too many rounds, and a lesson with nothing playable", async () => {
+    const noQuiz = await withQuiz({ quiz: false });
+    await expect(noQuiz.service.share("T1", "R1", body({ rounds: ["FILL_BLANK", "QUIZ_BLOOM"] }) as never, "en")).rejects.toMatchObject({ status: 400, detail: expect.stringContaining("QUIZ_BLOOM") });
+    expect(noQuiz.sessions.create).not.toHaveBeenCalled();
+    const many = await withQuiz();
+    await expect(many.service.share("T1", "R1", body({ rounds: ["SORT", "EQUATION", "ODD_ONE_OUT", "FILL_BLANK", "SENTENCE_BUILDER", "STORY_TRAIL", "LISTEN"] }) as never, "en")).rejects.toMatchObject({ status: 400, detail: expect.stringContaining("at most 6") });
+    const empty = await withQuiz({ quiz: false });
+    const g = empty.resource.contentEn as unknown as Record<string, unknown[]>;
+    for (const k of ["pairs", "sortItems", "equationTiles", "statements", "oddOneOut", "fillBlanks", "sentenceBuilds", "story", "spellWords"]) g[k] = [];
+    await expect(empty.service.share("T1", "R1", body() as never, "en")).rejects.toMatchObject({ status: 400, detail: expect.stringContaining("no game") });
+  });
+
+  it("only a game can be shared as a challenge", async () => {
+    const quiz = await setup();
+    await expect(quiz.service.share("T1", "R1", body() as never, "en")).rejects.toMatchObject({ status: 400 });
+  });
+});
+
+describe("ResourcesService with games saved before game.v3", () => {
+  const oldContent = async () => {
+    const { fillBlanks: _f, sentenceBuilds: _s, story: _t, spellWords: _w, ...rest } = (await new DemoAiProvider().generateResource("GAME", ctx)).content as unknown as Record<string, unknown>;
+    return rest;
+  };
+
+  it("loads with the new arrays empty, and a teacher can save it again without them", async () => {
+    const { db, resource, service } = await setup({ kind: "GAME" });
+    const old = await oldContent();
+    resource.contentEn = old as never;
+    db.resource.findFirst.mockResolvedValue(resource);
+    db.resourceVersion.upsert.mockResolvedValue({});
+    db.resourceVersion.create.mockResolvedValue({});
+    const saved = await service.update("T1", "R1", old, "en");
+    expect(saved.content).toMatchObject({ fillBlanks: [], sentenceBuilds: [], story: [], spellWords: [] });
+    expect(db.resource.update.mock.calls[0][0].data.contentEn).toMatchObject({ fillBlanks: [], spellWords: [] });
+  });
+
+  it("an AI change request reads the old game with empty arrays too", async () => {
+    const { db, resource, service } = await setup({ kind: "GAME" });
+    const old = await oldContent();
+    resource.contentEn = old as never;
+    db.resource.findFirst.mockResolvedValue(resource);
+    const spy = jest.spyOn(DemoAiProvider.prototype, "changeRequest");
+    await service.change("T1", "R1", "make it easier", "en").catch(() => undefined);
+    expect((spy.mock.calls[0][2] as Record<string, unknown>).fillBlanks).toEqual([]);
+    spy.mockRestore();
+  });
+});

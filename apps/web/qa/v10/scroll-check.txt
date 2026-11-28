@@ -1,0 +1,10 @@
+PASS game-fill_blank en 360: scrollHeight 740/740 scrollWidth 360/360
+PASS game-fill_blank en 390: scrollHeight 844/844 scrollWidth 390/390
+PASS game-fill_blank en 1024: scrollHeight 768/768 scrollWidth 1024/1024
+PASS game-fill_blank en 1280: scrollHeight 720/720 scrollWidth 1280/1280
+PASS game-fill_blank en 1440: scrollHeight 900/900 scrollWidth 1440/1440
+PASS game-fill_blank ar 360: scrollHeight 740/740 scrollWidth 360/360
+PASS game-fill_blank ar 390: scrollHeight 844/844 scrollWidth 390/390
+PASS game-fill_blank ar 1024: scrollHeight 768/768 scrollWidth 1024/1024
+PASS game-fill_blank ar 1280: scrollHeight 720/720 scrollWidth 1280/1280
+PASS game-fill_blank ar 1440: scrollHeight 900/900 scrollWidth 1440/1440

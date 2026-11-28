@@ -12,7 +12,8 @@ import { Async } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { GameBar, PauseDialog, type GameProps } from "./game-bits";
 import type { GameResult } from "@/lib/games/result";
-import { EquationGame, MatchGame, MemoryGame, OddOneOutGame, SortGame, TrueFalseGame } from "./games";
+import { GameStage } from "./game-registry";
+import { useBloomSource } from "./quiz-source";
 
 export function GamePlay({ lessonId, game }: { lessonId: string; game: string }) {
   const { t } = useI18n();
@@ -41,6 +42,7 @@ function GameScreen({ lessonId, kind, content, title }: { lessonId: string; kind
   const [timer, setTimer] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const attempt = 0;
+  const bloom = useBloomSource(lessonId, kind === "QUIZ_BLOOM", (content as { quiz?: { id: string; type: string; prompt: string; options: string[] | null }[] }).quiz);
 
   useEffect(() => {
     if (!timer || paused) return;
@@ -62,7 +64,7 @@ function GameScreen({ lessonId, kind, content, title }: { lessonId: string; kind
 
   const tpl = GAME_TEMPLATES[kind];
   const name = locale === "ar" ? tpl.nameAr : t(`game.${kind}` as "game.MATCH");
-  const props: GameProps = { content, seed: `${lessonId}:${kind}:${attempt}`, explorer: ui.readAloud, sound, onFinish: (r) => submit.mutate(r), busy: submit.isPending };
+  const props: GameProps = { content, seed: `${lessonId}:${kind}:${attempt}`, explorer: ui.readAloud, sound, onFinish: (r) => submit.mutate(r), busy: submit.isPending, band, timed: ui.timers || band === "NAVIGATOR", quiz: bloom.quiz, gradeQuiz: bloom.gradeQuiz };
 
   return (
     <>
@@ -81,12 +83,7 @@ function GameScreen({ lessonId, kind, content, title }: { lessonId: string; kind
       />
       <p className="sr" role="status">{title}</p>
       <div key={attempt}>
-        {kind === "SORT" && <SortGame {...props} />}
-        {kind === "EQUATION" && <EquationGame {...props} />}
-        {kind === "ODD_ONE_OUT" && <OddOneOutGame {...props} />}
-        {kind === "MATCH" && <MatchGame {...props} />}
-        {kind === "MEMORY" && <MemoryGame {...props} />}
-        {kind === "TRUE_FALSE" && <TrueFalseGame {...props} timed={ui.timers || band === "NAVIGATOR"} />}
+        {bloom.error ? <p className="err" role="alert">{t("game.unknown")}</p> : bloom.ready ? <GameStage kind={kind} {...props} /> : <p className="muted" role="status">{t("game.loading")}</p>}
       </div>
       {submit.isError && (
         <p className="err" role="alert">

@@ -188,6 +188,7 @@ export class GenerationService {
     const genOptions: GenerateOptions = { quizCount: options.quizCount, difficulty: options.difficulty };
     await this.prisma.resource.update({ where, data: { status: "WORKING", error: null, progress: 5 } });
     this.events.emit(`lesson:${lessonId}`, "resource.progress", { lessonId, kind, status: "WORKING", percent: 5 });
+    const t0 = Date.now();
     try {
       const out = await generateWithRepair(this.ai, kind, ctx, genOptions, {
         lessonId,
@@ -218,6 +219,7 @@ export class GenerationService {
         update: { source: "AI", ...(writeCol("content", cl, out.content as unknown as Prisma.InputJsonValue) as object) },
       });
       this.events.emit(`lesson:${lessonId}`, "resource.ready", { lessonId, kind, resourceId: saved.id });
+      this.logger.log(`${kind} for lesson ${lessonId}: ${Date.now() - t0} ms, ${out.usage.tokensOut} output tokens (${out.usage.model})`);
     } catch (e) {
       this.logger.warn(`${kind} failed for lesson ${lessonId}: ${e instanceof Error ? e.message : String(e)}`);
       if (!opts.final) throw e;
@@ -232,19 +234,26 @@ export class GenerationService {
     const lesson = await this.prisma.lesson.findUnique({ where: { id: lessonId }, include: { classRoom: { select: { name: true, grade: true, band: true } } } });
     if (!lesson) return;
     const cl = asLocale(lesson.contentLocale);
-    await this.runChecks(lessonId, lessonContext(lesson, cl), cl, kinds, replaceAllChecks);
+    // The kit opens as soon as its resources are done: the review call (the slower, stronger model) runs after the
+    // status flips, so the teacher is never held on the loading screen by it. Its notes arrive with a second event.
     const all = await this.prisma.resource.findMany({ where: { lessonId }, select: { status: true } });
     const failed = all.filter((r) => r.status === "FAILED").length;
     const status = lessonStatusFor(failed, all.length);
     await this.prisma.lesson.update({ where: { id: lessonId }, data: { status, generationFinishedAt: new Date() } });
     this.events.emit(`lesson:${lessonId}`, "lesson.status", { lessonId, status });
+    const started = Date.now();
+    await this.runChecks(lessonId, lessonContext(lesson, cl), cl, kinds, replaceAllChecks);
+    this.logger.log(`Review for lesson ${lessonId} took ${Date.now() - started} ms (after the kit opened)`);
+    this.events.emit(`lesson:${lessonId}`, "lesson.status", { lessonId, status, reviewed: true });
   }
 
   /** The single analysis call: all five generators read the same blueprint. Skipped when it is already stored. */
   private async ensureBlueprint(ctx: LessonContext, lessonId: string): Promise<LessonContext> {
     if (ctx.blueprint) return ctx;
     try {
+      const t0 = Date.now();
       const blueprint = await this.ai.analyze(ctx);
+      this.logger.log(`Analysis for lesson ${lessonId}: ${Date.now() - t0} ms`);
       await this.prisma.lesson.update({
         where: { id: lessonId },
         data: {
@@ -291,6 +300,8 @@ export class GenerationService {
       await this.prisma.lesson.update({ where: { id: lessonId }, data: { totalStatements: total, tracedStatements: Math.max(0, total - open) } });
     } catch (e) {
       this.logger.warn(`Checks failed for lesson ${lessonId}: ${e instanceof Error ? e.message : String(e)}`);
+      // no notes this time: record an empty trace so the workspace stops showing "reviewing"
+      await this.prisma.lesson.update({ where: { id: lessonId }, data: { totalStatements: 0, tracedStatements: 0 } }).catch(() => undefined);
     }
   }
 }

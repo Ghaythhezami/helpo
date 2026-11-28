@@ -13,6 +13,11 @@ import "@/styles/v8-games.css";
 import "@/styles/v8-cards.css";
 import "@/styles/v9-slides.css";
 import "@/styles/v9-motion.css";
+import "@/styles/v10-games-words.css";
+import "@/styles/v10-games-quick.css";
+import "@/styles/v10-arena.css";
+import "@/styles/v10-challenge.css";
+import "@/styles/v10-challenge-play.css";
 import { layoutMetadata } from "@/lib/meta";
 import { Providers } from "./providers";
 

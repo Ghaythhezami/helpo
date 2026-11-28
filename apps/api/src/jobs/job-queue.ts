@@ -45,8 +45,40 @@ export interface GenerationHandlers {
  *  - bullmq (+ REDIS_URL): a Flow with one parent `finalize` and one `generate.{kind}` job per resource (a chain in
  *    sequential mode, siblings in parallel mode), jobId `${lessonId}__${kind}`, 3 attempts with exponential backoff (4 s), a 3 min timeout and a global limiter.
  */
+export type TimerHandler = (key: string) => Promise<void> | void;
+
 export abstract class JobQueue {
   abstract readonly driver: "inline" | "bullmq";
+  private readonly timers = new Map<string, NodeJS.Timeout>();
+  protected timerHandler?: TimerHandler;
+
+  /**
+   * Delayed one-shot timers (a challenge round ends at roundEndsAt). Default: an in-process timeout; BullMQ replaces it
+   * with a delayed job so any instance can fire it. Timers are best effort: readers also recompute from the stored deadline.
+   */
+  registerTimer(handler: TimerHandler): void {
+    this.timerHandler = handler;
+  }
+
+  async scheduleTimer(key: string, delayMs: number): Promise<void> {
+    await this.cancelTimer(key);
+    const t = setTimeout(
+      () => {
+        this.timers.delete(key);
+        runInBackground(Promise.resolve(this.timerHandler?.(key)));
+      },
+      Math.max(0, delayMs),
+    );
+    t.unref?.();
+    this.timers.set(key, t);
+  }
+
+  async cancelTimer(key: string): Promise<void> {
+    const t = this.timers.get(key);
+    if (t) clearTimeout(t);
+    this.timers.delete(key);
+  }
+
   /** Runs `work` in the background unless a job with the same key is already running. Returns false for a duplicate. */
   abstract schedule(key: string, work: () => Promise<unknown>): boolean;
   /** Runs `work` now (awaited), skipping it when the same key is already running. */

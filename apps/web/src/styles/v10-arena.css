@@ -1,0 +1,87 @@
+/* v10-arena: Solo Arena (you vs three bots). Transform and opacity only; the stage never scrolls, panels do. */
+.sapp .arena { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-3, 12px); padding-block: 8px; }
+.sapp .arena-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; flex: none; }
+.sapp .arena-bar h1 { flex: 1; min-width: 0; font: 600 clamp(18px, 2.4vw, 24px) / 1.2 var(--font-fredoka), var(--font-nunito), sans-serif; color: var(--ink); }
+.sapp .arena-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding-inline: 10px 14px; border-radius: 999px; background: #fff; border: 2px solid #c3b5f2; color: var(--ink); font-weight: 800; text-decoration: none; }
+.sapp[data-band="explorer"] .arena-back { min-height: 64px; }
+
+.sapp .arena-card { background: #fbfafd; border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--e1, 0 6px 18px -12px rgba(36, 24, 95, 0.4)); padding: 16px; }
+.sapp .arena-intro, .sapp .arena-final { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; max-width: 520px; width: 100%; margin-inline: auto; overflow-y: auto; min-height: 0; }
+.sapp .arena-intro h2, .sapp .arena-final h2 { font: 600 clamp(20px, 3vw, 28px) / 1.2 var(--font-fredoka), var(--font-nunito), sans-serif; color: var(--ink); outline: none; }
+.sapp .arena-final .ic.big { width: 56px; height: 56px; color: #b7791f; }
+.sapp .arena-local { font-weight: 700; }
+.sapp .arena-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.sapp .arena-actions .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.sapp[data-band="explorer"] .arena-actions .btn { min-height: 64px; }
+.sapp .arena-bloom { position: absolute; inset-inline: 0; top: 0; margin-inline: auto; width: 240px; height: 240px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 216, 107, 0.7), rgba(255, 216, 107, 0)); pointer-events: none; opacity: 0; animation: arena-bloom 1.3s var(--ease-out, ease-out) 0.1s both; }
+@keyframes arena-bloom { 0% { opacity: 0; transform: scale(0.4); } 35% { opacity: 0.9; } 100% { opacity: 0; transform: scale(1.6); } }
+
+/* play: the board is first in the DOM (above on phones) and docks at the inline-end on desktop */
+.sapp .arena-play { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.sapp .arena-board { flex: none; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 8px; }
+.sapp .arena-board ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.sapp .arena-board li { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 12px; font-weight: 800; font-size: 0.8125rem; min-width: 0; }
+.sapp .arena-board li.you { background: #ece6ff; box-shadow: inset 0 0 0 2px var(--pri); }
+.sapp .arena-board .nm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sapp .arena-board .pts { font-variant-numeric: tabular-nums; color: var(--ink); }
+.sapp .arena-board.explorer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sapp .arena-score { font: 700 1.5rem / 1 var(--font-fredoka), sans-serif; color: var(--pri); }
+.sapp .arena-rank { display: inline-flex; align-items: center; gap: 3px; font-weight: 900; }
+.sapp .arena-rank .ic { width: 16px; height: 16px; }
+.sapp .arena-rank.r1 { color: #b7791f; }
+.sapp .arena-rank.r2 { color: #6b7280; }
+.sapp .arena-rank.r3 { color: #9a5b2e; }
+
+.sapp .arena-q { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.sapp .arena-qhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sapp .arena-timer { height: 8px; border-radius: 999px; background: #e7e1f7; overflow: hidden; flex: none; }
+.sapp .arena-timer i { display: block; height: 100%; width: 100%; background: var(--pri); border-radius: inherit; transform-origin: left center; transition: transform 0.25s linear; will-change: transform; }
+[dir="rtl"] .sapp .arena-timer i, .sapp[dir="rtl"] .arena-timer i { transform-origin: right center; }
+.sapp .arena .qtext { font-size: clamp(1.0625rem, 2.4vw, 1.5rem); font-weight: 800; color: var(--ink); outline: none; }
+.sapp .arena-opts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.sapp .arena-opts li[hidden] { display: none; }
+.sapp .arena-opt { position: relative; width: 100%; min-height: 48px; display: flex; align-items: center; gap: 10px; text-align: start; padding: 8px 12px; border-radius: 16px; border: 2px solid #c3b5f2; background: #fff; color: var(--ink); font: inherit; font-weight: 800; cursor: pointer; transition: transform var(--dur-press, 0.09s) var(--ease-out, ease-out), background-color var(--dur-fast, 0.14s); }
+.sapp[data-band="explorer"] .arena-opt { min-height: 64px; font-size: 1.125rem; }
+.sapp .arena-opt:hover:not(:disabled) { background: #f6f3ff; }
+.sapp .arena-opt:active:not(:disabled) { transform: scale(0.98); }
+.sapp .arena-opt:disabled { cursor: default; }
+.sapp .arena-opt .num { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #ece6ff; font-size: 0.875rem; }
+.sapp .arena-opt .txt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sapp .arena-opt .ic { width: 20px; height: 20px; color: #1f7a4d; flex: none; }
+.sapp .arena-opt.right { border-color: #2e8f63; background: #e6f6ee; }
+.sapp .arena-opt.miss { border-color: #e9c46a; background: #fff8e1; animation: v9-soft-miss 0.7s var(--ease-out, ease-out) both; }
+.sapp .arena-opt .dots { display: inline-flex; gap: 4px; flex: none; }
+.sapp .arena-opt .dots i { width: 10px; height: 10px; border-radius: 50%; background: #7c3aed; }
+.sapp .arena-opt .dots i[data-bot="pixel"] { background: #0e9f8e; }
+.sapp .arena-opt .dots i[data-bot="nova"] { background: #d9731a; }
+.sapp .arena-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sapp .arena-tools .btn { min-height: 44px; }
+.sapp[data-band="explorer"] .arena-tools .btn { min-height: 64px; }
+.sapp .arena-keys { display: none; font-size: 0.8125rem; }
+.sapp .arena-msg { margin: 0; padding: 10px 12px; border-radius: 14px; font-weight: 700; }
+.sapp .arena-msg.good { background: #e6f6ee; color: #14532d; }
+.sapp .arena-msg.soft { background: #fff8e1; color: #6b4a00; }
+.sapp .arena-q > .btn.big { align-self: flex-start; min-height: 48px; }
+.sapp[data-band="explorer"] .arena-q > .btn.big { min-height: 64px; }
+
+@media (min-width: 860px) {
+  .sapp .arena-play { display: grid; grid-template-columns: minmax(0, 1fr) 260px; align-items: start; }
+  .sapp .arena-board { grid-column: 2; grid-row: 1; }
+  .sapp .arena-q { grid-column: 1; grid-row: 1; height: 100%; }
+  .sapp .arena-board ol { grid-template-columns: minmax(0, 1fr); }
+  .sapp .arena-board li { flex-direction: row; gap: 10px; font-size: 1rem; padding: 8px 10px; }
+  .sapp .arena-board .nm { flex: 1; text-align: start; }
+  .sapp .arena-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sapp .arena-keys { display: inline; }
+}
+@media (max-height: 760px) and (max-width: 859px) {
+  .sapp .arena-board li { padding-block: 3px; }
+  .sapp .arena-bar h1 { font-size: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sapp .arena-bloom, .sapp .arena-opt.miss { animation: none; }
+  .sapp .arena-bloom { display: none; }
+  .sapp .arena-opt.miss { box-shadow: 0 0 0 4px rgba(253, 228, 163, 0.95); }
+  .sapp .arena-timer i, .sapp .arena-opt { transition: none; }
+}

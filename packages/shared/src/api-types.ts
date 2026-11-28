@@ -151,6 +151,8 @@ export interface LessonDetail extends LessonSummary {
   resources: ResourceView[];
   checks: CheckView[];
   trace: { traced: number; total: number } | null;
+  /** The kit is open and the AI review (notes on the quiz and worksheet) is still running: its notes arrive shortly. */
+  reviewing: boolean;
   generation: { startedAt: string | null; finishedAt: string | null; seconds: number | null };
   blueprint: Blueprint | null; // result of the single analysis call
   prompt: string | null; // teacher instructions / topic
@@ -251,7 +253,7 @@ export interface JoinResult {
   participantId: string;
   displayName: string;
   sessionId: string | null;
-  next: "quiz" | "game" | "home";
+  next: "quiz" | "game" | "challenge" | "home";
 }
 
 export interface StudentHome {
@@ -291,15 +293,29 @@ export interface LessonStatusView {
   resources: { kind: ResourceKind; status: ResourceStatus; progress: number; error: string | null }[];
   translations: Translations;
   updatedAt: string;
+  /** Same meaning as LessonDetail.reviewing. */
+  reviewing: boolean;
 }
 
 export interface StudentGame {
   lessonId: string;
   lessonTitle: string;
   game: GameKind;
-  content: GameContent;
+  content: GameContent & {
+    /** QUIZ_BLOOM only: the lesson quiz without correct flags; graded via POST /play/practice/:lessonId/quiz. */
+    quiz?: { id: string; type: "mcq" | "tf" | "short" | "matching"; prompt: string; options: string[] | null; timeLimitSec: number }[];
+  };
   bestStars: number;
   pointsWeight?: number; // this game's share of 100 points in the session (100 in practice)
+}
+
+/** POST /play/challenge/:sessionId/round response. */
+export interface ChallengeRoundResult {
+  round: number;
+  points: number;
+  secondsLeft: number;
+  alreadySubmitted: boolean;
+  totalPoints: number;
 }
 
 export interface GameResultView {
@@ -341,4 +357,35 @@ export interface PracticeResult {
   total: number;
   xp: number;
   review: { questionId: string; correct: boolean; explanation: string; correctAnswer: string }[];
+}
+
+/* ------------------------------ Live Challenge views ------------------------------ */
+export interface ChallengeEntry {
+  id: string; // participant id (INDIVIDUAL / DUEL) or team id (TEAMS)
+  name: string; // first name + initial, or team name such as "Suns"
+  emoji: string | null;
+  points: number;
+  roundsDone: number;
+  finishedCurrentRound: boolean;
+}
+
+/** One view, shaped by who asks: the projector/teacher, or a student (who also gets `you`). */
+export interface ChallengeView {
+  sessionId: string;
+  lessonId: string;
+  /** When the current round's clock really starts: the 3-2-1 intro runs until then, so no play time is lost. */
+  roundStartsAt: string | null;
+  lessonTitle: string;
+  joinCode: string;
+  mode: "INDIVIDUAL" | "TEAMS" | "DUEL";
+  status: "LOBBY" | "ROUND" | "BETWEEN" | "FINISHED";
+  rounds: { game: GameKind; points: number }[];
+  currentRound: number; // -1 in the lobby
+  roundEndsAt: string | null; // server time (ISO); clients count down from it
+  serverNow: string; // to correct client clock skew
+  roundSeconds: number;
+  joined: number;
+  leaderboard: ChallengeEntry[]; // sorted by points; TEAMS shows teams, DUEL shows pairs
+  duels: { a: ChallengeEntry; b: ChallengeEntry }[] | null;
+  you: { participantId: string; team: string | null; points: number; rank: number | null; opponent: string | null } | null;
 }

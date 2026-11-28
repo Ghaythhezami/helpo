@@ -6,12 +6,12 @@ import { ArrowLeft, Eye, NotebookPen } from "lucide-react";
 import { bandAttr, bandUi } from "@/lib/band";
 import { resourceOf } from "@/lib/checks";
 import { useI18n } from "@/lib/i18n";
-import { gradeLocally, previewGames, previewQuestions } from "@/lib/practice";
+import { bloomFromQuiz, gradeLocally, previewGames, previewQuestions } from "@/lib/practice";
 import { useLesson } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
 import { Async, EmptyState } from "@/components/ui/states";
 import type { GameProps } from "@/components/student/game-bits";
-import { EquationGame, MatchGame, MemoryGame, OddOneOutGame, SortGame, TrueFalseGame } from "@/components/student/games";
+import { GameStage } from "@/components/student/game-registry";
 import { GAME_ICONS, gameName } from "@/components/student/practice-hub";
 import { QuizRunner } from "@/components/student/quiz-runner";
 
@@ -38,7 +38,7 @@ function PreviewBody({ lesson }: { lesson: LessonDetail }) {
   const gameRes = resourceOf(lesson.resources, "GAME");
   const game = gameRes?.status === "READY" ? (gameRes.content as GameContent | null) : null;
   const hasQuiz = Boolean(quiz && quiz.questions.length > 0);
-  const kinds = previewGames(game);
+  const kinds = previewGames(game, quiz);
   const modes: Mode[] = [...(hasQuiz ? (["QUIZ"] as const) : []), ...kinds];
   const [picked, setPicked] = useState<Mode | null>(null);
   const mode = picked && modes.includes(picked) ? picked : (modes[0] ?? null);
@@ -61,6 +61,9 @@ function PreviewBody({ lesson }: { lesson: LessonDetail }) {
     seed: `${lesson.id}:${mode}:${attempt}`,
     explorer: ui.readAloud,
     sound: false,
+    band: lesson.band,
+    timed: ui.timers || lesson.band === "NAVIGATOR",
+    quiz: quiz ? bloomFromQuiz(quiz) : undefined,
     onFinish: (r) => setFinished({ total: r.total, firstTryCorrect: r.firstTryCorrect }),
   };
 
@@ -111,12 +114,7 @@ function PreviewBody({ lesson }: { lesson: LessonDetail }) {
           </div>
         ) : (
           <div key={`${mode}-${attempt}`} className="pvgame">
-            {mode === "MATCH" && <MatchGame {...props} />}
-            {mode === "MEMORY" && <MemoryGame {...props} />}
-            {mode === "SORT" && <SortGame {...props} />}
-            {mode === "EQUATION" && <EquationGame {...props} />}
-            {mode === "ODD_ONE_OUT" && <OddOneOutGame {...props} />}
-            {mode === "TRUE_FALSE" && <TrueFalseGame {...props} timed={ui.timers || lesson.band === "NAVIGATOR"} />}
+            <GameStage kind={mode} {...props} />
           </div>
         )}
       </div>

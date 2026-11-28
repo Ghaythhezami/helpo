@@ -109,3 +109,14 @@ describe("ResultsService average time", () => {
     expect(averageTime([null])).toBeNull();
   });
 });
+
+describe("ResultsService and Live Challenges", () => {
+  it("never lists a challenge among the quiz sessions (it has its own leaderboard view)", async () => {
+    const { db, service } = await setup();
+    seedSessions(db, [sess("ASSIGN", "ASSIGNMENT", 2, ["P1"])]);
+    db.answer.findMany.mockResolvedValue([]);
+    db.participant.findMany.mockResolvedValue([]);
+    await service.get("T1", "L1", "en");
+    expect(db.activitySession.findMany.mock.calls[0][0].where).toEqual({ lessonId: "L1", type: { not: "CHALLENGE" } });
+  });
+});

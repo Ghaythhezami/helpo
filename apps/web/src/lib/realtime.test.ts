@@ -12,7 +12,15 @@ describe("keysForEvent", () => {
   });
   it("refreshes the session, the student quiz and results for answer / state / studentJoined", () => {
     for (const e of ["session.answer", "session.state", "session.studentJoined"]) {
-      expect(keysForEvent(e, { sessionId: "S1" })).toEqual([["session", "S1"], ["play", "quiz", "S1"], ["results"]]);
+      const keys = keysForEvent(e, { sessionId: "S1" });
+      expect(keys.slice(0, 3)).toEqual([["session", "S1"], ["play", "quiz", "S1"], ["results"]]);
+      expect(keys.length).toBe(e === "session.state" ? 4 : 3); // state also refreshes the challenge view (resync)
+    }
+  });
+  it("challenge events refresh the challenge view of the session (or all challenge views without an id)", () => {
+    for (const e of ["challenge.state", "challenge.leaderboard", "challenge.joined"]) {
+      expect(keysForEvent(e, { sessionId: "S1" })).toEqual([["challenge", "S1"]]);
+      expect(keysForEvent(e, {})).toEqual([["challenge"]]);
     }
   });
   it("question and leaderboard refresh the session and quiz but not results", () => {

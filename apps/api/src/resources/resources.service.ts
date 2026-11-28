@@ -1,12 +1,13 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
-import { playableTemplates, type GameContent, type GameKind, type Locale, type ResourceView, type SessionTeacherView, type ShareBody } from "@helpo/shared";
+import { CHALLENGE_LIMITS, challengeModeAllowed, type GameContent, type GameKind, type Locale, type QuizContent, type ResourceView, type SessionTeacherView, type ShareBody } from "@helpo/shared";
 import type { z } from "zod";
 import { AI_PROVIDER, type AiProvider, type RewriteAction } from "../ai/ai.provider";
-import { CONTENT_SCHEMAS, contentProblems, type ResourceContent } from "../ai/content";
+import { CONTENT_SCHEMAS, contentProblems, withGameDefaults, type ResourceContent } from "../ai/content";
 import { AiOutputError } from "../ai/errors";
 import { ProblemException, badRequest, conflict, notFound } from "../common/problem";
-import { SessionsService } from "../sessions/sessions.service";
+import { playableFor } from "../play/game-content";
+import { SessionsService, type ChallengeSetup } from "../sessions/sessions.service";
 import { asLocale, parseTranslations, suffix } from "../common/i18n";
 import { contentOf, toResourceView } from "../common/views";
 import { lessonContext } from "../lessons/lesson-context";
@@ -39,7 +40,8 @@ export class ResourcesService {
   /** Teacher edits: the content is re-validated with the kind's schema and written to the edited language's column. */
   async update(teacherId: string, id: string, content: unknown, locale: Locale): Promise<ResourceView> {
     const r = await this.owned(teacherId, id);
-    const parsed = CONTENT_SCHEMAS[r.kind].safeParse(content);
+    // a game saved before game.v3 has none of the newer arrays: read them as empty
+    const parsed = CONTENT_SCHEMAS[r.kind].safeParse(r.kind === "GAME" ? withGameDefaults(content) : content);
     if (!parsed.success) {
       throw new ProblemException(
         400,
@@ -86,11 +88,15 @@ export class ResourcesService {
    * POST /resources/:id/share: sharing is the approval. The lesson is approved when no checks are OPEN, or when
    * `approveAnyway` is true; otherwise 409 `checks-open` with the count. Returns the session with link and QR.
    */
-  async share(teacherId: string, id: string, body: z.infer<typeof ShareBody>, locale: Locale): Promise<SessionTeacherView> {
+  async share(teacherId: string, id: string, body: z.input<typeof ShareBody>, locale: Locale): Promise<SessionTeacherView> {
     const r = await this.owned(teacherId, id);
     const quizKind = r.kind === "QUIZ" && (body.mode === "LIVE_QUIZ" || body.mode === "ASSIGNMENT");
     const gameKind = r.kind === "GAME" && (body.mode === "GAME" || body.mode === "ASSIGNMENT");
-    if (!quizKind && !gameKind) throw badRequest(`A ${r.kind.toLowerCase()} cannot be shared as ${body.mode}.`);
+    const challengeKind = r.kind === "GAME" && body.mode === "CHALLENGE";
+    if (!quizKind && !gameKind && !challengeKind) throw badRequest(`A ${r.kind.toLowerCase()} cannot be shared as ${body.mode}.`);
+    // the games and the challenge rounds are validated before anything is approved or created
+    const games = gameKind ? await this.publishedGames(r, body, locale) : undefined;
+    const challenge = challengeKind ? await this.challengeSetup(r, body, locale) : undefined;
     if (!r.lesson.approvedAt) {
       if (r.lesson.status !== "READY" && r.lesson.status !== "PARTIAL") throw conflict("Generate the kit before sharing it.");
       if (!body.approveAnyway) {
@@ -105,7 +111,7 @@ export class ResourcesService {
       teacherId,
       { lessonId: r.lessonId, type: body.mode, game: body.game, dueAt: body.dueAt, namesHidden: true },
       locale,
-      { expiresInHours: body.expiresInHours, leaderboard: body.leaderboard, games: gameKind ? this.publishedGames(r, body, locale) : undefined },
+      { expiresInHours: body.expiresInHours, leaderboard: body.leaderboard, games, challenge },
     );
   }
 
@@ -113,14 +119,35 @@ export class ResourcesService {
    * The games a share publishes (`games`: e.g. 2 of 6 when there are 10 minutes). Each must be playable with this lesson's
    * game content and suit the class band; the 100 points are split among them (see splitGamePoints).
    */
-  private publishedGames(r: { kind: string; contentEn: unknown; contentAr: unknown; lesson: { classRoom: { band: "EXPLORER" | "NAVIGATOR" | "STUDIO" } } }, body: z.infer<typeof ShareBody>, locale: Locale): GameKind[] | undefined {
+  private async publishedGames(r: { lessonId: string; kind: string; contentEn: unknown; contentAr: unknown; lesson: { classRoom: { band: "EXPLORER" | "NAVIGATOR" | "STUDIO" } } }, body: z.input<typeof ShareBody>, locale: Locale): Promise<GameKind[] | undefined> {
     if (!body.games?.length) return undefined;
-    const content = contentOf<GameContent>(r as never, locale).content;
-    const playable = content ? playableTemplates(content, r.lesson.classRoom.band) : [];
+    const playable = await this.playableGames(r, locale);
     const unique = [...new Set(body.games)];
     const missing = unique.filter((g) => !playable.includes(g));
     if (missing.length) throw badRequest(`These games cannot be played with this lesson: ${missing.join(", ")}.`);
     return unique;
+  }
+
+  /** What this lesson can play for its class band: the stored game content plus the sources derived from the quiz and the pairs. */
+  private async playableGames(r: { lessonId: string; contentEn: unknown; contentAr: unknown; lesson: { classRoom: { band: "EXPLORER" | "NAVIGATOR" | "STUDIO" } } }, locale: Locale): Promise<GameKind[]> {
+    const game = contentOf<GameContent>(r as never, locale).content;
+    const quizRes = await this.prisma.resource.findFirst({ where: { lessonId: r.lessonId, kind: "QUIZ", status: "READY" }, select: { contentEn: true, contentAr: true } });
+    const quiz = quizRes ? contentOf<QuizContent>(quizRes, locale).content : null;
+    return playableFor(game, quiz, r.lesson.classRoom.band);
+  }
+
+  /**
+   * Live Challenge settings: the rounds must be games this lesson can play (derived templates included) for the class
+   * band, at most 6 and each once. Without `rounds` the first three playable games are used. Explorer classes play TEAMS.
+   */
+  private async challengeSetup(r: Parameters<ResourcesService["playableGames"]>[0], body: z.input<typeof ShareBody>, locale: Locale): Promise<ChallengeSetup> {
+    const playable = await this.playableGames(r, locale);
+    const rounds = body.rounds?.length ? [...new Set(body.rounds)] : playable.slice(0, 3);
+    if (!rounds.length) throw badRequest("This lesson has no game a challenge can use yet.");
+    if (rounds.length > CHALLENGE_LIMITS.rounds.max) throw badRequest(`A challenge has at most ${CHALLENGE_LIMITS.rounds.max} rounds.`);
+    const missing = rounds.filter((g) => !playable.includes(g));
+    if (missing.length) throw badRequest(`These games cannot be played with this lesson: ${missing.join(", ")}.`);
+    return { rounds, roundSeconds: body.roundSeconds ?? CHALLENGE_LIMITS.roundSeconds.default, mode: challengeModeAllowed(body.challengeMode ?? "TEAMS", r.lesson.classRoom.band), teams: body.teams ?? 4 };
   }
 
   async rewrite(teacherId: string, id: string, text: string, action: RewriteAction, locale: Locale, language?: string): Promise<{ text: string }> {
@@ -131,6 +158,7 @@ export class ResourcesService {
   async change(teacherId: string, id: string, request: string, locale: Locale): Promise<{ summary: string; resource: ResourceView }> {
     const r = await this.owned(teacherId, id);
     const picked = contentOf<ResourceContent>(r, locale);
+    if (r.kind === "GAME") picked.content = withGameDefaults(picked.content);
     if (r.status !== "READY" || !picked.content) throw badRequest("This resource is not ready to change yet.");
     const out = await this.ai.changeRequest(lessonContext(r.lesson, picked.locale ?? locale), r.kind, picked.content, request);
     const parsed = CONTENT_SCHEMAS[r.kind].safeParse(out.content);

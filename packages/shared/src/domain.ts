@@ -62,14 +62,14 @@ export type ResourceStatus = "WAITING" | "WORKING" | "READY" | "FAILED";
 export type LessonStatus = "DRAFT" | "UPLOADED" | "EXTRACTING" | "ANALYZING" | "ANALYZED" | "GENERATING" | "READY" | "PARTIAL" | "FAILED";
 export type CheckKind = "FACT_CHECK" | "READING_LEVEL" | "ORDER" | "AGE_APPROPRIATE" | "LANGUAGE" | "GROUNDING";
 export type CheckStatus = "OPEN" | "ACCEPTED" | "EDITED" | "DISMISSED";
-export type SessionType = "LIVE_QUIZ" | "GAME" | "ASSIGNMENT";
+export type SessionType = "LIVE_QUIZ" | "GAME" | "ASSIGNMENT" | "CHALLENGE";
 export type SessionStatus = "LOBBY" | "LIVE" | "ENDED";
 /** Spec names: matching=MATCH, sorting=SORT, sequence=EQUATION, memory=MEMORY, truefalse_rush=TRUE_FALSE. */
-export type GameKind = "MATCH" | "SORT" | "EQUATION" | "MEMORY" | "TRUE_FALSE" | "ODD_ONE_OUT";
+export type GameKind = "MATCH" | "SORT" | "EQUATION" | "MEMORY" | "TRUE_FALSE" | "ODD_ONE_OUT" | "FILL_BLANK" | "SENTENCE_BUILDER" | "STORY_TRAIL" | "LETTERS" | "LISTEN" | "REVEAL" | "RUSH" | "QUIZ_BLOOM";
 /** Ordered by learning value: the thinking games (sort, sequence, odd one out) first, memory last (team review). */
-export const GAME_KINDS: GameKind[] = ["SORT", "EQUATION", "ODD_ONE_OUT", "MATCH", "TRUE_FALSE", "MEMORY"];
-export const SPEC_GAME_TYPE: Record<GameKind, "matching" | "sorting" | "sequence" | "memory" | "truefalse_rush" | "odd_one_out"> = {
-  MATCH: "matching", SORT: "sorting", EQUATION: "sequence", MEMORY: "memory", TRUE_FALSE: "truefalse_rush", ODD_ONE_OUT: "odd_one_out",
+export const GAME_KINDS: GameKind[] = ["SORT", "EQUATION", "ODD_ONE_OUT", "FILL_BLANK", "SENTENCE_BUILDER", "STORY_TRAIL", "QUIZ_BLOOM", "MATCH", "TRUE_FALSE", "RUSH", "REVEAL", "LETTERS", "LISTEN", "MEMORY"];
+export const SPEC_GAME_TYPE: Record<GameKind, "matching" | "sorting" | "sequence" | "memory" | "truefalse_rush" | "odd_one_out" | "fill_blank" | "sentence_builder" | "story_trail" | "letters" | "listen" | "reveal" | "rush" | "quiz_bloom"> = {
+  MATCH: "matching", SORT: "sorting", EQUATION: "sequence", MEMORY: "memory", TRUE_FALSE: "truefalse_rush", ODD_ONE_OUT: "odd_one_out", FILL_BLANK: "fill_blank", SENTENCE_BUILDER: "sentence_builder", STORY_TRAIL: "story_trail", LETTERS: "letters", LISTEN: "listen", REVEAL: "reveal", RUSH: "rush", QUIZ_BLOOM: "quiz_bloom",
 };
 
 /**
@@ -83,7 +83,7 @@ export interface GameTemplate {
   name: string;
   nameAr: string;
   description: string;
-  uses: ("pairs" | "sortItems" | "equationTiles" | "statements" | "oddOneOut")[]; // GameContent fields the template reads
+  uses: ("pairs" | "sortItems" | "equationTiles" | "statements" | "oddOneOut" | "fillBlanks" | "sentenceBuilds" | "story" | "spellWords" | "quiz")[]; // GameContent fields the template reads
   minItems: number;
   bands: Band[]; // age bands it suits
   timed: boolean; // never timed for the Explorer band
@@ -96,10 +96,18 @@ export const GAME_TEMPLATES: Record<GameKind, GameTemplate> = {
   EQUATION: { kind: "EQUATION", name: "Build the sequence", nameAr: "رتِّب الخطوات", description: "Put the tiles in the right order.", uses: ["equationTiles"], minItems: 3, bands: ["NAVIGATOR", "STUDIO"], timed: false },
   TRUE_FALSE: { kind: "TRUE_FALSE", name: "True or false rush", nameAr: "صح أم خطأ", description: "Decide fast: true or false? See why after each one.", uses: ["statements"], minItems: 5, bands: ["EXPLORER", "NAVIGATOR", "STUDIO"], timed: true },
   ODD_ONE_OUT: { kind: "ODD_ONE_OUT", name: "Odd one out", nameAr: "الدخيل", description: "Four items, one does not belong. Find it and say why.", uses: ["oddOneOut"], minItems: 4, bands: ["EXPLORER", "NAVIGATOR", "STUDIO"], timed: false },
+  FILL_BLANK: { kind: "FILL_BLANK", name: "Word tiles", nameAr: "أكمل الفراغ", description: "Pick the word that completes each sentence.", uses: ["fillBlanks"], minItems: 3, bands: ["EXPLORER", "NAVIGATOR", "STUDIO"], timed: false },
+  SENTENCE_BUILDER: { kind: "SENTENCE_BUILDER", name: "Sentence builder", nameAr: "ابنِ الجملة", description: "Put the word tiles in order to build a true sentence.", uses: ["sentenceBuilds"], minItems: 3, bands: ["EXPLORER", "NAVIGATOR", "STUDIO"], timed: false },
+  STORY_TRAIL: { kind: "STORY_TRAIL", name: "Story trail", nameAr: "درب القصة", description: "Read a short story about the lesson and answer at each checkpoint.", uses: ["story"], minItems: 3, bands: ["EXPLORER", "NAVIGATOR"], timed: false },
+  QUIZ_BLOOM: { kind: "QUIZ_BLOOM", name: "Quiz bloom", nameAr: "اختبار مزهر", description: "Answer the lesson's quiz questions; harder levels add a clock.", uses: ["quiz"], minItems: 4, bands: ["EXPLORER", "NAVIGATOR", "STUDIO"], timed: true },
+  RUSH: { kind: "RUSH", name: "Pair rush", nameAr: "سباق الأزواج", description: "Match pairs against the clock; new pairs keep arriving and combos count.", uses: ["pairs"], minItems: 5, bands: ["NAVIGATOR", "STUDIO"], timed: true },
+  REVEAL: { kind: "REVEAL", name: "Clue reveal", nameAr: "كشف الدليل", description: "Clues appear one by one: name the idea as early as you can.", uses: ["pairs"], minItems: 4, bands: ["EXPLORER", "NAVIGATOR", "STUDIO"], timed: false },
+  LETTERS: { kind: "LETTERS", name: "Letter bloom", nameAr: "أزهار الحروف", description: "Unscramble the letters to spell each key word from its hint.", uses: ["spellWords"], minItems: 3, bands: ["EXPLORER", "NAVIGATOR"], timed: false },
+  LISTEN: { kind: "LISTEN", name: "Listen and pick", nameAr: "استمع واختر", description: "Hear a key word read aloud and pick what it means.", uses: ["pairs"], minItems: 4, bands: ["EXPLORER", "NAVIGATOR"], timed: false },
 };
 
 /** Templates a given lesson's GameContent can feed (enough items for each field the template reads). */
-export function playableTemplates(content: { pairs: unknown[]; sortItems: unknown[]; equationTiles: unknown[]; statements?: unknown[]; oddOneOut?: unknown[] }, band: Band): GameKind[] {
+export function playableTemplates(content: { pairs: unknown[]; sortItems: unknown[]; equationTiles: unknown[]; statements?: unknown[]; oddOneOut?: unknown[]; fillBlanks?: unknown[]; sentenceBuilds?: unknown[]; story?: unknown[]; spellWords?: unknown[]; quiz?: unknown[] }, band: Band): GameKind[] {
   return GAME_KINDS.map((k) => GAME_TEMPLATES[k])
     .filter((t) => t.bands.includes(band))
     .filter((t) => t.uses.every((field) => ((content as Record<string, unknown[] | undefined>)[field]?.length ?? 0) >= t.minItems))
@@ -390,4 +398,24 @@ export function gamePoints(r: { weight: number; total: number; firstTryCorrect: 
   const accuracy = Math.min(1, (r.firstTryCorrect + 0.5 * r.retriedCorrect) / r.total);
   const raw = Math.round(r.weight * accuracy) - (r.wrongTries ?? 0) * POINTS_PER_WRONG_TRY - (r.hintsUsed ?? 0) * POINTS_PER_HINT;
   return Math.max(0, Math.min(r.weight, raw));
+}
+
+/* ------------------------------ Live Challenge ------------------------------
+ * A teacher-run, real-time competition (Ghayth's "ICT competition" and the Arena from the team's mini-game templates):
+ * the teacher picks rounds (games), a round length and a mode; students join with the code; every round is timed by the
+ * server; scores update live on a projector leaderboard and end on a podium. Children's rules still apply: INDIVIDUAL
+ * rankings are not offered for the Explorer band (grades 2 to 5), which play as TEAMS.
+ */
+export type ChallengeMode = "INDIVIDUAL" | "TEAMS" | "DUEL";
+export const CHALLENGE_LIMITS = { rounds: { min: 1, max: 6 }, roundSeconds: { min: 30, max: 600, default: 120 }, teams: { min: 2, max: 6 } } as const;
+
+export function challengeModeAllowed(mode: ChallengeMode, band: Band): ChallengeMode {
+  return mode !== "TEAMS" && band === "EXPLORER" ? "TEAMS" : mode;
+}
+
+/** Points for one round: the game's points plus a small speed bonus (up to 20 % of the weight) for finishing early. */
+export function challengeRoundPoints(r: { basePoints: number; weight: number; secondsLeft: number; roundSeconds: number }): number {
+  if (r.basePoints <= 0 || r.roundSeconds <= 0) return Math.max(0, r.basePoints);
+  const speed = Math.max(0, Math.min(1, r.secondsLeft / r.roundSeconds));
+  return Math.round(r.basePoints + 0.2 * r.weight * speed * (r.basePoints / Math.max(1, r.weight)));
 }

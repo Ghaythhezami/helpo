@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Illus } from "@/components/ui/illus";
 import { Progress } from "@/components/ui/progress";
 import { ReadAloud } from "./read-aloud";
-import { DoneBox, DragGhost, PointChips, ResetIcon, Tile, Tools, XpPop, useBeep, useFlash, usePointerDrag, useTap, type GameProps } from "./game-bits";
+import { DoneBox, DragGhost, PointChips, ResetIcon, Tile, Tools, XpPop, useBeep, useFlash, usePointerDrag, useReportProgress, useTap, type GameProps } from "./game-bits";
 
 function matchText(message: MatchMessage, t: TFunction): string {
   switch (message.kind) {
@@ -53,6 +53,7 @@ export function MatchGame({ content, seed, explorer, sound, onFinish, busy }: Ga
   useBeep(sound, miss, 220);
   useBeep(sound, good, 520 + state.combo * 60);
   const result = matchResult(state);
+  useReportProgress(result);
 
   return (
     <>
@@ -103,6 +104,7 @@ export function MatchGame({ content, seed, explorer, sound, onFinish, busy }: Ga
 export function MemoryGame({ content, seed, explorer, sound, onFinish, busy }: GameProps) {
   const { t } = useI18n();
   const [state, dispatch] = useReducer(memoryReducer, content.pairs, (p) => initMemory(p, seed));
+  useReportProgress(memoryResult(state));
   const [announce, setAnnounce] = useState("");
 
   useEffect(() => {
@@ -166,6 +168,7 @@ export function SortGame({ content, seed, explorer, sound, onFinish, busy }: Gam
   const { t, dir } = useI18n();
   const reduce = useReducedMotion();
   const [state, dispatch] = useReducer(sortReducer, content.sortItems, (items) => initSort(items, seed));
+  useReportProgress(sortResult(state));
   const bank = sortRemaining(state);
   const baskets = content.sortBaskets;
   const total = state.items.length;
@@ -289,6 +292,7 @@ type EqDrag = { kind: "term"; term: number } | { kind: "slot"; slot: number };
 export function EquationGame({ content, seed, explorer, sound, onFinish, busy }: GameProps) {
   const { t } = useI18n();
   const [state, dispatch] = useReducer(equationReducer, content.equationTiles, (tiles) => initEquation(tiles, seed));
+  useReportProgress(equationResult(state));
   /** Slot whose tile is picked up (by tap or keyboard) and waits to be dropped or swapped. */
   const [held, setHeld] = useState<number | null>(null);
   const slotRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -461,6 +465,7 @@ export function OddOneOutGame({ content, seed, explorer, sound, onFinish, busy }
   const { t } = useI18n();
   const tap = useTap();
   const [state, dispatch] = useReducer(oddReducer, content.oddOneOut ?? [], (rounds) => initOddOneOut(rounds, seed));
+  useReportProgress(oddResult(state));
   const nextRef = useRef<HTMLButtonElement>(null);
   const round = state.rounds[state.round];
   const wrong = state.message.kind === "not-this" || state.message.kind === "revealed" ? state.message : null;
@@ -533,6 +538,7 @@ export function OddOneOutGame({ content, seed, explorer, sound, onFinish, busy }
 export function TrueFalseGame({ content, explorer, sound, onFinish, busy, timed }: GameProps & { timed?: boolean }) {
   const { t } = useI18n();
   const [state, dispatch] = useReducer(trueFalseReducer, content.statements, initTrueFalse);
+  useReportProgress(trueFalseResult(state));
   const limit = content.timeLimitSec && timed && !explorer ? content.timeLimitSec : null;
   const [left, setLeft] = useState(limit ?? 0);
 

@@ -2,8 +2,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { GAME_KINDS, GAME_TEMPLATES, type GameKind, type StudentPractice } from "@helpo/shared";
-import { ArrowDownUp, CircleCheck, LayoutGrid, ListOrdered, NotebookPen, Radio, ScanSearch, Shuffle, Star, type LucideIcon } from "lucide-react";
+import { ArrowDownUp, CircleCheck, Eye, Flame, Flower2, Headphones, LayoutGrid, ListOrdered, NotebookPen, Radio, Route as RouteIcon, ScanSearch, Shuffle, Sprout, Star, Swords, TextCursorInput, WrapText, type LucideIcon } from "lucide-react";
 import { ApiError } from "@/lib/api";
+import { isChallengeSession } from "@/lib/challenge";
 import { useI18n, type TFunction } from "@/lib/i18n";
 import { usePractice, useStudentHome } from "@/lib/queries";
 import { ButtonLink } from "@/components/ui/button";
@@ -11,7 +12,10 @@ import { Illus } from "@/components/ui/illus";
 import { Async, EmptyState } from "@/components/ui/states";
 
 /** One icon per game template (the templates carry the names; the pictures live here). */
-export const GAME_ICONS: Record<GameKind, LucideIcon> = { MATCH: Shuffle, MEMORY: LayoutGrid, SORT: ArrowDownUp, EQUATION: ListOrdered, TRUE_FALSE: CircleCheck, ODD_ONE_OUT: ScanSearch };
+export const GAME_ICONS: Record<GameKind, LucideIcon> = {
+  MATCH: Shuffle, MEMORY: LayoutGrid, SORT: ArrowDownUp, EQUATION: ListOrdered, TRUE_FALSE: CircleCheck, ODD_ONE_OUT: ScanSearch,
+  FILL_BLANK: TextCursorInput, SENTENCE_BUILDER: WrapText, STORY_TRAIL: RouteIcon, LETTERS: Flower2, LISTEN: Headphones, REVEAL: Eye, RUSH: Flame, QUIZ_BLOOM: Sprout,
+};
 
 /** Thinking games first (GAME_KINDS order), whatever order the API lists them in. */
 export function orderGames(games: readonly GameKind[]): GameKind[] {
@@ -26,6 +30,7 @@ type Open = StudentPractice["open"][number];
 
 /** Where an open session is entered: the live quiz, the homework (self-paced) or the lesson's first game. */
 export function openHref(o: Open, lessons: StudentPractice["lessons"]): string | null {
+  if (isChallengeSession(o)) return `/play/challenge/${o.sessionId}`;
   if (o.type === "LIVE_QUIZ") return `/play/quiz/${o.sessionId}`;
   if (o.type === "ASSIGNMENT") return `/play/self/${o.sessionId}?code=${o.joinCode}`;
   const lesson = lessons.find((l) => l.title === o.lessonTitle && l.games.length > 0);
@@ -66,8 +71,8 @@ function Hub({ data }: { data: StudentPractice }) {
   const open = data.open
     .map((o) => ({ o, href: openHref(o, data.lessons) }))
     .filter((x): x is { o: Open; href: string } => x.href !== null);
-  const label = (type: Open["type"]) => (type === "LIVE_QUIZ" ? t("practice.live.quiz") : type === "ASSIGNMENT" ? t("practice.live.homework") : t("practice.live.game"));
-  const action = (type: Open["type"]) => (type === "LIVE_QUIZ" ? t("practice.open.quiz") : type === "ASSIGNMENT" ? t("practice.open.homework") : t("practice.open.game"));
+  const label = (type: Open["type"]) => ((type as string) === "CHALLENGE" ? t("cs.live.challenge") : type === "LIVE_QUIZ" ? t("practice.live.quiz") : type === "ASSIGNMENT" ? t("practice.live.homework") : t("practice.live.game"));
+  const action = (type: Open["type"]) => ((type as string) === "CHALLENGE" ? t("cs.live.open") : type === "LIVE_QUIZ" ? t("practice.open.quiz") : type === "ASSIGNMENT" ? t("practice.open.homework") : t("practice.open.game"));
 
   return (
     <div className="hubw">
@@ -110,6 +115,11 @@ function Hub({ data }: { data: StudentPractice }) {
                 </div>
                 <div className="lacts">
                   {l.quizQuestions > 0 && <ButtonLink href={`/play/practice/${l.lessonId}`}>{t("practice.quiz", { n: l.quizQuestions })}</ButtonLink>}
+                  {l.games.length > 0 && (
+                    <ButtonLink variant="secondary" href={`/play/arena/${l.lessonId}`} title={t("solo.hub.sub")}>
+                      <Swords className="ic" aria-hidden="true" />{t("solo.hub")}
+                    </ButtonLink>
+                  )}
                   {orderGames(l.games).map((g) => {
                     const Icon = GAME_ICONS[g];
                     return (

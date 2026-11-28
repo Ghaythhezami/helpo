@@ -28,6 +28,9 @@ export const REALTIME_EVENTS = [
   "session.question",
   "session.answer",
   "session.leaderboard",
+  "challenge.state",
+  "challenge.leaderboard",
+  "challenge.joined",
 ] as const;
 
 type EventPayload = { lessonId?: string; sessionId?: string; kind?: string; percent?: number };
@@ -43,6 +46,8 @@ export function keysForEvent(event: string, payload: EventPayload): unknown[][] 
     keys.push(["session", payload.sessionId], ["play", "quiz", payload.sessionId]);
     if (event === "session.answer" || event === "session.state" || event === "session.studentJoined") keys.push(["results"]);
   }
+  if ((event.startsWith("challenge.") || event === "session.state") && payload.sessionId) keys.push(["challenge", payload.sessionId]);
+  else if (event.startsWith("challenge.")) keys.push(["challenge"]);
   return keys;
 }
 
@@ -179,10 +184,11 @@ export function createRealtimeManager(options: RealtimeManagerOptions = {}): Rea
 
   function dispatch(event: string, payload: unknown) {
     const p = (payload ?? {}) as EventPayload;
-    const id = event.startsWith("session.") ? p.sessionId : p.lessonId;
+    const sessionEvent = event.startsWith("session.") || event.startsWith("challenge.");
+    const id = sessionEvent ? p.sessionId : p.lessonId;
     const handlers = new Set<RoomHandler>();
     if (id) {
-      for (const h of rooms.get(`${event.startsWith("session.") ? "session" : "lesson"}:${id}` as Room)?.keys() ?? []) handlers.add(h);
+      for (const h of rooms.get(`${sessionEvent ? "session" : "lesson"}:${id}` as Room)?.keys() ?? []) handlers.add(h);
     } else {
       for (const m of rooms.values()) for (const h of m.keys()) handlers.add(h);
     }

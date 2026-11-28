@@ -51,6 +51,7 @@ export const qk = {
   playGame: (lessonId: string, game: string) => ["play", "game", lessonId, game] as const,
   playQuiz: (sessionId: string) => ["play", "quiz", sessionId] as const,
   playPractice: ["play", "practice"] as const,
+  challenge: (sessionId: string, role: "teacher" | "student") => ["challenge", sessionId, role] as const,
   playPracticeQuiz: (lessonId: string) => ["play", "practice-quiz", lessonId] as const,
 };
 
@@ -78,12 +79,14 @@ export interface LessonStatusView {
   resources: { kind: ResourceKind; status: ResourceStatus; progress: number; error: string | null }[];
   translations: LessonDetail["translations"];
   updatedAt: string;
+  reviewing?: boolean;
 }
 
 /** True when the light status shows something the cached full lesson does not (a resource finished, status moved). */
 export function lessonStatusDiffers(lesson: LessonDetail | undefined, status: LessonStatusView): boolean {
   if (!lesson) return false;
   if (lesson.status !== status.status) return true;
+  if (lesson.reviewing && status.reviewing === false) return true; // the review notes have arrived
   for (const r of status.resources) {
     const cached = lesson.resources.find((c) => c.kind === r.kind);
     if (!cached || cached.status !== r.status) return true;
@@ -94,7 +97,7 @@ export function lessonStatusDiffers(lesson: LessonDetail | undefined, status: Le
 }
 
 /** Polling interval for a query: none while the socket is connected, the slow fallback otherwise. */
-function fallbackInterval(stop = false): number | false {
+export function fallbackInterval(stop = false): number | false {
   return stop || isRealtimeConnected() ? false : FALLBACK_POLL_MS;
 }
 
@@ -126,7 +129,12 @@ function isGenerating(data: LessonDetail | undefined, awaitGeneration = false): 
   if (!data) return false;
   // ANALYZED is a rest state in the workspace (the teacher picks options) but a waiting state in the generation view,
   // where generation starts on its own a moment later.
-  return isBusyStatus(data.status) || (awaitGeneration && data.status === "ANALYZED") || Object.values(data.translations ?? {}).includes("working");
+  return (
+    isBusyStatus(data.status) ||
+    (awaitGeneration && data.status === "ANALYZED") ||
+    Boolean(data.reviewing) || // the kit is open; the review notes are still on their way
+    Object.values(data.translations ?? {}).includes("working")
+  );
 }
 
 /** `poll` follows a generating lesson: socket events while connected, the light status endpoint (5 s) otherwise. */
@@ -217,10 +225,11 @@ export const useStudentGames = () =>
     retry,
   });
 
-export const useStudentGame = (lessonId: string, game: GameKind) =>
+export const useStudentGame = (lessonId: string, game: GameKind, enabled = true) =>
   useQuery({
     queryKey: qk.playGame(lessonId, game),
     queryFn: () => api<StudentGame>(`/play/games/${lessonId}/${game}`),
+    enabled: enabled && Boolean(lessonId),
     retry,
     refetchOnWindowFocus: false,
     staleTime: Infinity,
@@ -241,10 +250,11 @@ export function useStudentQuiz(sessionId: string) {
 /** Practice hub: open sessions plus every ready lesson the student can practise at any time. */
 export const usePractice = () => useQuery({ queryKey: qk.playPractice, queryFn: () => api<StudentPractice>("/play/practice"), retry });
 
-export const usePracticeQuiz = (lessonId: string) =>
+export const usePracticeQuiz = (lessonId: string, enabled = true) =>
   useQuery({
     queryKey: qk.playPracticeQuiz(lessonId),
     queryFn: () => api<PracticeQuiz>(`/play/practice/${lessonId}/quiz`),
+    enabled,
     retry,
     refetchOnWindowFocus: false,
     staleTime: Infinity,
