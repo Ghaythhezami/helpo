@@ -436,10 +436,9 @@ export function postProcessGame(input: GameContent, rng: () => number = Math.ran
 
 /** Mulberry32, so tests (and the demo) can shuffle deterministically. */
 export function seededRng(seed: number): () => number {
-  let a = seed;
+  let a = Math.imul(seed, 1); // to int32, like `| 0`
   return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
+    a = Math.imul(a + 0x6d2b79f5, 1);
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
