@@ -3,7 +3,7 @@ import { pageMetadata } from "@/lib/meta";
 import { LessonQuest } from "@/components/student/lesson-quest";
 
 export async function generateMetadata(): Promise<Metadata> {
-  return pageMetadata("meta.title.game");
+  return pageMetadata("quest.title");
 }
 
 export default async function QuestPage({ params }: { params: Promise<{ lessonId: string }> }) {
