@@ -152,9 +152,11 @@ export const GameContentSchema = z.object({
   type: z.enum(["matching", "sorting", "memory", "sequence", "truefalse_rush", "odd_one_out", "fill_blank", "sentence_builder", "story_trail", "letters", "listen", "reveal", "rush", "quiz_bloom"]),
   title: z.string(),
   instructions: z.string(),
-  timeLimitSec: z.number().int().nullable(),
-  pairs: z.array(z.object({ left: z.string(), right: z.string(), emoji: z.string().nullable().describe("reveal: ONE emoji picturing the left term, or null") })).describe("matching / memory / reveal: 6 to 8 pairs"),
-  gridSize: z.number().int().nullable().describe("memory: number of cards, e.g. 12"),
+  timeLimitSec: z.number().nullable(), // whole seconds; rounded after generation (an .int() nullable costs grammar)
+  pairs: z.array(z.object({ left: z.string(), right: z.string(), emoji: z.string().nullable() })).describe("matching / memory / reveal: 6 to 8 pairs, each with ONE emoji picturing the left term or null"),
+  // No .describe() on nullable fields here: it compiles to anyOf + $ref and the game schema sits near Claude's
+  // structured-output grammar limit ("compiled grammar is too large"). The prompt carries the guidance.
+  gridSize: z.number().nullable(),
   sortBaskets: z.object({ yes: z.string(), no: z.string() }).describe("sorting: two categories"),
   sortItems: z.array(z.object({ label: z.string(), belongsInYes: z.boolean() })).describe("sorting: 6 to 10 items"),
   equationTiles: z.array(z.string()).describe("sequence: steps in the correct order, 4 to 8"),
@@ -165,7 +167,7 @@ export const GameContentSchema = z.object({
     .describe("fill_blank: 4 to 6 lesson sentences with ___ where one key word was removed; answer is that word; options are 3 or 4 words including the answer"),
   sentenceBuilds: z.array(z.object({ words: z.array(z.string()), distractors: z.array(z.string()) }))
     .describe("sentence_builder: 3 to 5 short true sentences from the lesson split into 4 to 8 word tiles in the correct order, plus 1 or 2 distractor words"),
-  story: z.array(z.object({ text: z.string(), question: z.string().nullable(), options: z.array(z.string()).nullable(), answerIndex: z.number().int().nullable() }))
+  story: z.array(z.object({ text: z.string(), question: z.string().nullable(), options: z.array(z.string()).nullable(), answerIndex: z.number().nullable() }))
     .describe("story_trail: 4 to 6 short story pages (2 or 3 sentences each) that teach the lesson through a character; every other page has a checkpoint question with 3 options"),
   spellWords: z.array(z.object({ word: z.string(), hint: z.string() }))
     .describe("letters: 4 to 6 key single words (3 to 12 letters, no spaces) with a one-line hint"),

@@ -420,9 +420,10 @@ export function postProcessGame(input: GameContent, rng: () => number = Math.ran
     const question = p.question?.trim() || null;
     const options = p.options?.map((o) => o.trim()) ?? null;
     if (!question || !options) return { text, question: null, options: null, answerIndex: null };
-    if (p.answerIndex === null || p.answerIndex < 0 || p.answerIndex >= options.length) return { text, question, options, answerIndex: p.answerIndex };
+    const answer = p.answerIndex === null ? null : Math.round(p.answerIndex);
+    if (answer === null || answer < 0 || answer >= options.length) return { text, question, options, answerIndex: answer };
     const order = shuffle(options.map((_, i) => i), rng);
-    return { text, question, options: order.map((i) => options[i]), answerIndex: order.indexOf(p.answerIndex) };
+    return { text, question, options: order.map((i) => options[i]), answerIndex: order.indexOf(answer) };
   });
   // A word Letter bloom cannot use (a space, under 3 or over 12 letters, no hint) is dropped here rather than sent
   // back for a full repair: one long word ("precipitation") used to cost a second, slower call for the whole game.
@@ -434,7 +435,8 @@ export function postProcessGame(input: GameContent, rng: () => number = Math.ran
     .filter((w) => !/\s/.test(w.word) && [...w.word].length >= 3 && [...w.word].length <= 12 && w.hint.length > 0)
     .slice(0, MAX_GAME_ITEMS.spellWords);
   const pairs = g.pairs.map((p) => ({ ...p, emoji: cleanEmoji(p.emoji) }));
-  return { ...g, pairs, oddOneOut: rounds, fillBlanks, sentenceBuilds, story, spellWords };
+  const whole = (n: number | null) => (n === null ? null : Math.round(n));
+  return { ...g, pairs, timeLimitSec: whole(g.timeLimitSec), gridSize: whole(g.gridSize), oddOneOut: rounds, fillBlanks, sentenceBuilds, story, spellWords };
 }
 
 /** A pair's picture: one short emoji, never text. Anything with letters or digits (or very long) becomes null. */
